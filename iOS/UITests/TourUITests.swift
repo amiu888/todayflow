@@ -276,6 +276,52 @@ final class TourUITests: XCTestCase {
         pause(1.5)
     }
 
+    /// App Store screenshots: prints "SHOT <name>" and holds still while
+    /// `site-work/store-shots.sh` captures the simulator. Runs only with
+    /// STORE_SHOTS=1 (TEST_RUNNER_STORE_SHOTS=1 for xcodebuild).
+    func testStoreScreens() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["STORE_SHOTS"] == "1")
+        func shot(_ name: String) { print("SHOT \(name)"); pause(4) }
+        XCTAssertTrue(row("Review Q4 roadmap").waitForExistence(timeout: 5))
+        shot("1-today")
+
+        UIPasteboard.general.image = Self.chatScreenshot([
+            "Maria: Can you book the dentist",
+            "for Thursday? And please renew",
+            "the parking permit before Friday",
+        ])
+        app.buttons["New Task"].firstMatch.tap()
+        app.buttons["Paste"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["To-dos found"].waitForExistence(timeout: 30))
+        // The keyboard's one-time tip and the keyboard itself hide the to-dos.
+        let tip = app.buttons["Continue"].firstMatch
+        if tip.waitForExistence(timeout: 2) { tip.tap() }
+        pause(1)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard steps aside to show the to-dos")
+        shot("2-paste")
+        let title = app.textFields.firstMatch.value as? String ?? ""
+        app.buttons["Add"].firstMatch.tap()
+
+        let created = app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        for _ in 0..<6 where !created.isHittable { app.swipeUp() }
+        created.tap()
+        let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Book dentist for'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        item.tap() // tick one, so the checklist shows progress
+        pause(1)
+        shot("3-checklist")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        app.buttons["Calendar"].firstMatch.tap()
+        pause(1.5)
+        shot("4-calendar")
+        app.buttons["Search"].firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText("permit\n")
+        shot("5-search")
+    }
+
     // MARK: - Helpers
 
     private static func chatScreenshot(_ lines: [String]) -> UIImage {

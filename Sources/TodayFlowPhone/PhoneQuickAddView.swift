@@ -21,6 +21,8 @@ struct PhoneQuickAddView: View {
     @State private var isReading = false
     /// To-dos found in what was pasted; the ticked ones become the checklist.
     @State private var todos: [PickedTodo] = []
+    /// Half height to type; full height once a paste has things to show.
+    @State private var detent: PresentationDetent = .medium
 
     private let calendar: WorkCalendar
     private let environment: PhoneEnvironment
@@ -87,7 +89,7 @@ struct PhoneQuickAddView: View {
                 focused = true
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
     }
 
     // MARK: Paste
@@ -172,6 +174,9 @@ struct PhoneQuickAddView: View {
         }
         let found = await PhoneSmartCapture.todos(title: model.draft.title, reading: reading)
         todos = found.map { PickedTodo(text: $0) }
+        // Show what was found: the keyboard would cover the to-dos.
+        focused = false
+        detent = .large
     }
 
     /// Chips for the date and tags read from the text.
