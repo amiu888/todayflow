@@ -18,6 +18,8 @@ struct PhoneTodayView: View {
     @State private var priorityTarget: UUIDv7?
     @State private var deleteTarget: UUIDv7?
     @State private var showsUndoBar = false
+    /// The last delete, while its Undo bar shows.
+    @State private var deleteUndo: DeletedTask?
     @State private var openTray: PhoneTrayRoute?
 
     var body: some View {
@@ -113,7 +115,17 @@ struct PhoneTodayView: View {
             await model.reloadTrays()
             await model.load()
         }
-        .overlay(alignment: .bottom) { undoBar }
+        .overlay(alignment: .bottom) { deleteUndo == nil ? AnyView(undoBar) : AnyView(deleteUndoBar) }
+        .animation(.snappy, value: deleteUndo)
+        .task(id: deleteUndo) {
+            guard deleteUndo != nil else { return }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { deleteUndo = nil }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TodayFlowEvents.taskDeleted)) { note in
+            if let deleted = note.userInfo?["deleted"] as? DeletedTask { deleteUndo = deleted }
+            Task { await model.load() }
+        }
         .animation(.snappy, value: showsUndoBar)
         .task(id: model.completionUndo) {
             showsUndoBar = model.completionUndo != nil
@@ -234,9 +246,34 @@ struct PhoneTodayView: View {
     }
 
     private func delete(_ id: UUIDv7) async {
-        _ = try? await DeleteTask(itemRepository: environment.workItems, linkRepository: environment.links)
-            .execute(id)
+        deleteUndo = try? await DeleteTask(itemRepository: environment.workItems, linkRepository: environment.links)
+            .executeUndoably(id)
         await model.load()
+    }
+
+    private func undoDelete() async {
+        guard let deleted = deleteUndo else { return }
+        deleteUndo = nil
+        try? await RestoreDeletedTask(itemRepository: environment.workItems, linkRepository: environment.links)
+            .execute(deleted)
+        await model.load()
+    }
+
+    /// "Task deleted · Undo", for a few seconds after a delete.
+    private var deleteUndoBar: some View {
+        HStack {
+            Label("Task deleted", systemImage: "trash.fill")
+                .foregroundStyle(.red)
+            Spacer()
+            Button("Undo") { Task { await undoDelete() } }
+                .fontWeight(.semibold)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .glassEffect(in: .capsule)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private func move(_ id: UUIDv7, to projectId: UUIDv7) async {

@@ -22,7 +22,7 @@ if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
   key="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8}"
   [[ -f "$key" ]] || { print -u2 "Missing API key file $key"; exit 1; }
   auth=(-authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-  print "Signing in with App Store Connect API key $ASC_KEY_ID"
+  print "Signing in with the App Store Connect API key"
 fi
 
 build=$(sed -n 's/.*CURRENT_PROJECT_VERSION: "\([0-9]*\)".*/\1/p' iOS/project.yml | head -1)

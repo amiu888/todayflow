@@ -258,6 +258,24 @@ final class TourUITests: XCTestCase {
         }
     }
 
+    /// 10 · Delete a task by mistake, then Undo brings it back.
+    func test10DeleteAndUndo() {
+        let task = row("Call supplier")
+        XCTAssertTrue(task.waitForExistence(timeout: 5))
+        task.swipeLeft()
+        pause(0.6)
+        app.buttons["Delete"].firstMatch.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).allElementsBoundByIndex.last
+        XCTAssertNotNil(confirm)
+        confirm?.tap()
+        XCTAssertTrue(app.staticTexts["Task deleted"].waitForExistence(timeout: 3))
+        XCTAssertFalse(row("Call supplier").exists)
+        pause(1.0)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(row("Call supplier").waitForExistence(timeout: 3), "Undo brings the task back")
+        pause(1.5)
+    }
+
     // MARK: - Helpers
 
     private static func chatScreenshot(_ lines: [String]) -> UIImage {

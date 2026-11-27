@@ -64,7 +64,14 @@ struct PhoneDetailView: View {
         .safeAreaInset(edge: .bottom) { noteBar }
         .task { await model.load() }
         .onDisappear { Task { _ = await model.commit() } }
-        .onChange(of: model.isDeleted) { _, deleted in if deleted { dismiss() } }
+        .onChange(of: model.isDeleted) { _, deleted in
+            guard deleted else { return }
+            // Today shows "Task deleted · Undo".
+            if let deletedTask = model.deletedTask {
+                NotificationCenter.default.post(name: TodayFlowEvents.taskDeleted, object: nil, userInfo: ["deleted": deletedTask])
+            }
+            dismiss()
+        }
         .quickLookPreview($previewURL)
         .alert("Add tag", isPresented: $showingTag) {
             TextField("Tag", text: $newTag)

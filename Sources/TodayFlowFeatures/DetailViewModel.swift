@@ -109,6 +109,8 @@ public final class DetailViewModel {
     public private(set) var children: [WorkItem] = []
     /// Checkable steps inside this item.
     public private(set) var actions: [ActionItem] = []
+    /// What the last delete changed, so the host can offer Undo.
+    public private(set) var deletedTask: DeletedTask?
     /// Projects the current task can be moved under.
     public private(set) var availableProjects: [WorkItem] = []
     /// Prerequisites: the `from` end of `.blocks` links pointing at the item.
@@ -799,11 +801,11 @@ public final class DetailViewModel {
         lastError = nil
 
         do {
-            _ = try await DeleteTask(
+            deletedTask = try await DeleteTask(
                 itemRepository: repository,
                 linkRepository: linkRepository,
                 deviceId: deviceId
-            ).execute(item.id, at: clock())
+            ).executeUndoably(item.id, at: clock())
             self.item = nil
             isDeleted = true
             onClosed?()

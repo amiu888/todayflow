@@ -81,6 +81,8 @@ public enum TodayFlowEvents {
     public static let attachmentsChanged = Notification.Name("TodayFlow.attachmentsChanged")
     /// A task was created/updated outside the Today list's own actions.
     public static let itemsChanged = Notification.Name("TodayFlow.itemsChanged")
+    /// A task was deleted; `userInfo["deleted"]` is the `DeletedTask`, for Undo.
+    public static let taskDeleted = Notification.Name("TodayFlow.taskDeleted")
     /// A capture finished; `userInfo["message"]` is shown as a confirmation.
     public static let captureSaved = Notification.Name("TodayFlow.captureSaved")
     /// Tray membership, names, or order changed (the Today list persists trays).
