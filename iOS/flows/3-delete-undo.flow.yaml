@@ -1,0 +1,11 @@
+# In the pasted task ▸ ⋯ ▸ Delete ▸ confirm ▸ Undo brings it back.
+- expect: "0 of 3"
+- tap: [363, 84]            # ⋯
+- tap: {label: "Delete"}
+- expect: "Delete this task?"
+- wait: 1                   # let the confirmation finish appearing
+- tap: {label: "Delete"}
+- expect: "Task deleted"
+- tap: "Undo"
+- expect: "P3 Medium"
+- screenshot: shots/3-undone.png

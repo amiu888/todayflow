@@ -29,6 +29,7 @@ public struct TodayView: View {
     private let onOpenTray: (@MainActor (UUIDv7) -> Void)?
     private let onOpenContacts: (@MainActor () -> Void)?
     private let onOpenAllTasks: (@MainActor () -> Void)?
+    private let onOpenLog: (@MainActor () -> Void)?
     /// ⌘V in the panel: starts a new task from the clipboard; see `PasteCatcher`.
     private let onPaste: (@MainActor (Bool) -> Bool)?
     private let onOpenWorkflows: (@MainActor () -> Void)?
@@ -85,6 +86,7 @@ public struct TodayView: View {
         self.onOpenTray = nil
         self.onOpenContacts = nil
         self.onOpenAllTasks = nil
+        self.onOpenLog = nil
         self.onPaste = nil
         self.onOpenWorkflows = nil
         self.onOpenSettings = nil
@@ -111,6 +113,7 @@ public struct TodayView: View {
         onOpenTray: (@MainActor (UUIDv7) -> Void)? = nil,
         onOpenContacts: (@MainActor () -> Void)? = nil,
         onOpenAllTasks: (@MainActor () -> Void)? = nil,
+        onOpenLog: (@MainActor () -> Void)? = nil,
         onPaste: (@MainActor (Bool) -> Bool)? = nil,
         onOpenWorkflows: (@MainActor () -> Void)? = nil,
         onOpenSettings: (@MainActor () -> Void)? = nil,
@@ -133,6 +136,7 @@ public struct TodayView: View {
         self.onOpenTray = onOpenTray
         self.onOpenContacts = onOpenContacts
         self.onOpenAllTasks = onOpenAllTasks
+        self.onOpenLog = onOpenLog
         self.onPaste = onPaste
         self.onOpenWorkflows = onOpenWorkflows
         self.onOpenSettings = onOpenSettings
@@ -168,6 +172,7 @@ public struct TodayView: View {
         onOpenTray: (@MainActor (UUIDv7) -> Void)? = nil,
         onOpenContacts: (@MainActor () -> Void)? = nil,
         onOpenAllTasks: (@MainActor () -> Void)? = nil,
+        onOpenLog: (@MainActor () -> Void)? = nil,
         onPaste: (@MainActor (Bool) -> Bool)? = nil,
         onOpenWorkflows: (@MainActor () -> Void)? = nil,
         onOpenSettings: (@MainActor () -> Void)? = nil,
@@ -197,6 +202,7 @@ public struct TodayView: View {
         self.onOpenTray = onOpenTray
         self.onOpenContacts = onOpenContacts
         self.onOpenAllTasks = onOpenAllTasks
+        self.onOpenLog = onOpenLog
         self.onPaste = onPaste
         self.onOpenWorkflows = onOpenWorkflows
         self.onOpenSettings = onOpenSettings
@@ -1223,6 +1229,20 @@ public struct TodayView: View {
                 .help("All tasks: past tasks, history, and search (⇧⌘F)")
                 .accessibilityLabel("All tasks and history")
                 .accessibilityIdentifier("open-all-tasks")
+            }
+
+            if let onOpenLog {
+                Button {
+                    onOpenLog()
+                } label: {
+                    Image(systemName: "list.bullet.clipboard")
+                        .font(.caption)
+                        .foregroundStyle(DesignTokens.Palette.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help("Log: everything you did today (⌘L)")
+                .accessibilityLabel("Log")
+                .accessibilityIdentifier("open-log")
             }
 
             if let onOpenContacts {

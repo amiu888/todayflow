@@ -1,0 +1,13 @@
+# Today ▸ + ▸ type a task, set priority P2 ▸ Add. It shows on Today.
+# No dates in the text, so the flow passes on any day.
+- launch: com.todayflow.ios
+- expect: "Trays"
+- wait: 1
+- tap: [363, 84]            # ＋ (toolbar items aren't in the accessibility list)
+- expect: "Paste"
+- type: "Buy milk"
+- tap: "Priority, P3 Medium"
+- tap: "P2 High"
+- tap: [353, 100]           # Add
+- expect: "P2 High, Buy milk"
+- screenshot: shots/1-today.png

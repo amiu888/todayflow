@@ -32,6 +32,19 @@ enum ActivityLog {
         ) ?? "task"
     }
 
+    /// An entry for a change in a table that belongs to a task (checklist,
+    /// contacts, trays). Skipped when the task no longer exists.
+    static func note(
+        _ db: Database, itemId: String, kind: ActivityEvent.Kind = .other, _ summary: String
+    ) throws {
+        guard try Bool.fetchOne(
+            db,
+            sql: "SELECT EXISTS(SELECT 1 FROM work_item WHERE id = ? AND deleted_at IS NULL)",
+            arguments: [itemId]
+        ) == true else { return }
+        try append(db, ActivityEvent(itemId: UUIDv7(databaseString: itemId), kind: kind, summary: summary))
+    }
+
     static func append(_ db: Database, _ event: ActivityEvent) throws {
         try db.execute(
             sql: """

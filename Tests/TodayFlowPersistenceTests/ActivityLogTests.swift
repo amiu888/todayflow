@@ -125,4 +125,56 @@ struct ActivityLogTests {
         #expect(events.count == 2)
         #expect(events.map(\.itemId) == [second.id, first.id])
     }
+
+    @Test func checklistContactsTagsAndTraysAreLogged() async throws {
+        let stack = try ActivityStack()
+        var item = WorkItem(title: "Ship")
+        try await stack.items.save(item)
+        item.tags = ["work"]
+        try await stack.items.save(item)
+
+        let actions = GRDBActionItemRepository(queue: stack.queue)
+        var step = ActionItem(itemId: item.id, text: "Call Bo")
+        try await actions.save(step)
+        try await actions.save(step) // nothing changed, nothing logged
+        step.isDone = true
+        try await actions.save(step)
+        try await actions.delete(step.id)
+
+        let contacts = GRDBContactRepository(queue: stack.queue)
+        let contact = Contact(firstName: "Ann", lastName: "Lee")
+        try await contacts.save(contact)
+        try await contacts.addContact(contact.id, toTask: item.id)
+        try await contacts.addContact(contact.id, toTask: item.id)
+        try await contacts.removeContact(contact.id, fromTask: item.id)
+
+        let settings = GRDBSettingRepository(queue: stack.queue)
+        func setTrays(_ trays: [WorkTray]) async throws {
+            let json = String(decoding: try JSONEncoder().encode(trays), as: UTF8.self)
+            try await settings.set(json, for: SettingKeys.workTrays)
+        }
+        var tray = WorkTray(name: "Now", itemIds: [item.id])
+        try await setTrays([tray])
+        try await setTrays([tray])
+        tray.itemIds = []
+        try await setTrays([tray])
+
+        let summaries = await stack.activity.events(for: item.id).map(\.summary)
+        #expect(Set(summaries) == [
+            "Created “Ship”", "Added tag #work",
+            "Added to-do “Call Bo”", "Checked to-do “Call Bo”", "Removed to-do “Call Bo”",
+            "Added contact “Ann Lee”", "Removed contact “Ann Lee”",
+            "Moved to tray “Now”", "Removed from tray “Now”",
+        ])
+        #expect(summaries.count == 9)
+    }
+
+    @Test func eventsInARange_includeTheStartAndExcludeTheEnd() async throws {
+        let stack = try ActivityStack()
+        for hour in [8, 9, 10, 11] {
+            try await stack.items.save(WorkItem(title: "\(hour)", updatedAt: activityDate(hour)))
+        }
+        let events = await stack.activity.events(from: activityDate(9), to: activityDate(11))
+        #expect(events.map(\.summary) == ["Created “10”", "Created “9”"])
+    }
 }

@@ -14,6 +14,7 @@ public enum WindowKind: Hashable, Sendable {
     case completed
     case allTasks
     case history
+    case log
     case settings
     case contacts
     case workflows
@@ -31,6 +32,7 @@ public enum WindowKind: Hashable, Sendable {
         case .completed: "Completed"
         case .allTasks: "All Tasks"
         case .history: "Task History"
+        case .log: "Log"
         case .settings: "Settings"
         case .contacts: "Contacts"
         case .workflows: "Workflows"
@@ -50,6 +52,7 @@ public enum WindowKind: Hashable, Sendable {
         case .completed: DesignTokens.Window.completed
         case .allTasks: CGSize(width: 760, height: 620)
         case .history: CGSize(width: 640, height: 620)
+        case .log: CGSize(width: 600, height: 620)
         case .settings: DesignTokens.Window.settings
         case .contacts: DesignTokens.Window.contacts
         case .workflows: CGSize(width: 920, height: 620)

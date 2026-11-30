@@ -354,6 +354,7 @@ public final class TodayFlowApplicationDelegate: NSObject, NSApplicationDelegate
             item("All Tasks & Search", #selector(showAllTasksMenu), key: "f", modifiers: [.command, .shift])
         )
         viewMenu.addItem(item("Task History", #selector(showHistoryMenu), key: "9"))
+        viewMenu.addItem(item("Log", #selector(showLogMenu), key: "l"))
         viewMenu.addItem(item("Hierarchy", #selector(showHierarchyMenu), key: "4"))
         viewMenu.addItem(item("Contacts", #selector(showContactsMenu), key: "8"))
         viewMenu.addItem(item("Workflows", #selector(showWorkflowsMenu), key: ""))
@@ -680,6 +681,10 @@ public final class TodayFlowApplicationDelegate: NSObject, NSApplicationDelegate
 
     @objc private func showHistoryMenu() {
         windows?.show(.history)
+    }
+
+    @objc private func showLogMenu() {
+        windows?.show(.log)
     }
 
     @objc private func showHierarchyMenu() {

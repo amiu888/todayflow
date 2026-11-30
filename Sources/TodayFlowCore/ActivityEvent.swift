@@ -93,9 +93,15 @@ public protocol ActivityRepository: Sendable {
     func events(for itemId: UUIDv7) async -> [ActivityEvent]
     /// Newest first across all items.
     func recent(limit: Int) async -> [ActivityEvent]
+    /// From `start` up to (not including) `end`, newest first.
+    func events(from start: Date, to end: Date) async -> [ActivityEvent]
 }
 
 public extension ActivityRepository {
+    func events(from start: Date, to end: Date) async -> [ActivityEvent] {
+        await allEvents().filter { $0.occurredAt >= start && $0.occurredAt < end }
+    }
+
     /// Every event, newest first (the Obsidian archive's timelines and days).
     func allEvents() async -> [ActivityEvent] { await recent(limit: 10_000_000) }
 }

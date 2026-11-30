@@ -124,7 +124,7 @@ struct WindowManagerTests {
     func windowsGrowWhenResizedAndStopAtTheirMinimum() throws {
         let manager = WindowManager(environment: makeEnvironment())
         let kinds: [WindowKind] = [
-            .hierarchy, .insights, .upcoming, .completed, .calendar, .detail(UUIDv7.new()),
+            .hierarchy, .insights, .upcoming, .completed, .calendar, .log, .detail(UUIDv7.new()),
         ]
         for kind in kinds {
             manager.show(kind)

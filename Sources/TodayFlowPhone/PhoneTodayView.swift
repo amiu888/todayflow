@@ -13,6 +13,7 @@ struct PhoneTodayView: View {
     var onAdd: () -> Void
     var onSettings: () -> Void
 
+    @State private var showingLog = false
     @State private var showUpcoming = false
     @State private var showDone = false
     @State private var priorityTarget: UUIDv7?
@@ -107,9 +108,15 @@ struct PhoneTodayView: View {
                     Button("Settings", systemImage: "gear", action: onSettings)
                 }
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Log", systemImage: "list.bullet.clipboard") { showingLog = true }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("New Task", systemImage: "plus", action: onAdd)
             }
+        }
+        .sheet(isPresented: $showingLog, onDismiss: { Task { await model.load() } }) {
+            PhoneLogView(environment: environment)
         }
         .refreshable {
             await model.reloadTrays()

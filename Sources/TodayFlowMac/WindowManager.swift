@@ -626,6 +626,7 @@ public final class WindowManager: NSObject, NSWindowDelegate {
         case .completed: "completed"
         case .allTasks: "allTasks"
         case .history: "history"
+        case .log: "log"
         case .settings: "settings"
         case .contacts: "contacts"
         case .workflows: "workflows"
@@ -709,12 +710,12 @@ public final class WindowManager: NSObject, NSWindowDelegate {
     private func registerDetail(_ model: DetailViewModel, id: UUIDv7) {
         detailModels[id] = model
         watchTitle(of: model, id: id)
-        model.onSavedAndClosed = { [weak self] in
+        model.onSavedAndClosed = { [weak self] message in
             guard let self, let window = self.windows[.detail(id)] else { return }
             let frame = window.frame
             window.close()
             self.windows[.detail(id)] = nil
-            SavedToast.show(centeredOn: frame)
+            SavedToast.show(centeredOn: frame, message: message)
         }
     }
 
@@ -784,7 +785,7 @@ public final class WindowManager: NSObject, NSWindowDelegate {
         if case .allTasks = kind {
             window.contentMinSize = NSSize(width: 560, height: 420)
         }
-        if case .history = kind {
+        if kind == .history || kind == .log {
             window.contentMinSize = NSSize(width: 480, height: 380)
         }
         if case .workflows = kind {
@@ -864,6 +865,7 @@ public final class WindowManager: NSObject, NSWindowDelegate {
             onOpenTray: { [weak self] id in self?.openTray(id) },
             onOpenContacts: { [weak self] in self?.show(.contacts) },
             onOpenAllTasks: { [weak self] in self?.show(.allTasks) },
+            onOpenLog: { [weak self] in self?.show(.log) },
             onPaste: { [weak self] isEditingText in
                 self?.handlePanelPaste(isEditingText: isEditingText) ?? false
             },
@@ -1039,6 +1041,15 @@ public final class WindowManager: NSObject, NSWindowDelegate {
                     repository: environment.workItems,
                     calendar: environment.workCalendar.calendar,
                     onOpenDetail: { [weak self] id in self?.show(.detail(id)) }
+                )
+            )
+        case .log:
+            ActivityLogView(
+                model: ActivityLogModel(
+                    activities: environment.activities,
+                    repository: environment.workItems,
+                    calendar: environment.workCalendar.calendar,
+                    onOpenTask: { [weak self] id in self?.show(.detail(id)) }
                 )
             )
         case .settings:

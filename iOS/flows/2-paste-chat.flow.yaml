@@ -1,0 +1,15 @@
+# A chat on the clipboard (run.sh puts it there) ▸ + ▸ Paste.
+# AI names the task and lists the to-dos; Add makes them the checklist.
+# The AI's title wording varies, so the task is opened by its priority (P3, the default).
+- expect: "Trays"
+- tap: [363, 84]
+- expect: "Paste"
+- tap: "Paste"
+- expect: {text: "To-dos found", timeout: 30}
+- expect: "meeting room"
+- expect-not: {text: "Reading with Apple Intelligence", timeout: 30}
+- screenshot: shots/2-pasted.png
+- tap: [353, 100]           # Add
+- tap: "P3 Medium"
+- expect: "0 of 3"
+- screenshot: shots/2-checklist.png

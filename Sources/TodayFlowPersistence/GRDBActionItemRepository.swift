@@ -42,6 +42,11 @@ public final class GRDBActionItemRepository: ActionItemRepository, Sendable {
     public func save(_ action: ActionItem) async throws {
         let updated = SqlTimestamp.encode(Date())
         try await queue.write { db in
+            let old = try Row.fetchOne(
+                db,
+                sql: "SELECT * FROM action_item WHERE id = ? AND deleted_at IS NULL",
+                arguments: [action.id.uuid.uuidString]
+            ).map { ActionItemRecord(row: $0).model }
             try db.execute(
                 sql: """
                     INSERT INTO action_item (
@@ -68,12 +73,33 @@ public final class GRDBActionItemRepository: ActionItemRepository, Sendable {
                     action.version,
                 ]
             )
+            let itemId = action.itemId.uuid.uuidString
+            if let old {
+                if old.isDone != action.isDone {
+                    try ActivityLog.note(
+                        db, itemId: itemId,
+                        "\(action.isDone ? "Checked" : "Unchecked") to-do “\(action.text)”"
+                    )
+                }
+                if old.text != action.text {
+                    try ActivityLog.note(db, itemId: itemId, kind: .edited, "Edited to-do “\(action.text)”")
+                }
+            } else {
+                try ActivityLog.note(db, itemId: itemId, "Added to-do “\(action.text)”")
+            }
         }
     }
 
     public func delete(_ id: UUIDv7) async throws {
         let now = SqlTimestamp.encode(Date())
         try await queue.write { db in
+            if let old = try Row.fetchOne(
+                db,
+                sql: "SELECT * FROM action_item WHERE id = ? AND deleted_at IS NULL",
+                arguments: [id.uuid.uuidString]
+            ).map({ ActionItemRecord(row: $0).model }) {
+                try ActivityLog.note(db, itemId: old.itemId.uuid.uuidString, "Removed to-do “\(old.text)”")
+            }
             try db.execute(
                 sql: "UPDATE action_item SET deleted_at = ?, updated_at = ? WHERE id = ?",
                 arguments: [now, now, id.uuid.uuidString]

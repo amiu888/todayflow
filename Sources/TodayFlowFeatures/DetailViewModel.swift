@@ -166,9 +166,9 @@ public final class DetailViewModel {
 
     /// The host's "close the window" hook, called after a successful delete.
     @ObservationIgnored public var onClosed: (@MainActor () -> Void)?
-    /// Called after the Save button's save succeeded; the host closes the
+    /// Called after a bottom-bar button (Save, Complete, …) succeeded; the host closes the
     /// window and shows a brief "Saved" confirmation.
-    @ObservationIgnored public var onSavedAndClosed: (@MainActor () -> Void)?
+    @ObservationIgnored public var onSavedAndClosed: (@MainActor (_ message: String) -> Void)?
     /// The last queued save, so saves never overlap or get dropped.
     @ObservationIgnored private var saveChain: Task<Bool, Never>?
 
@@ -578,8 +578,26 @@ public final class DetailViewModel {
     /// (with the error shown) when the save fails.
     public func saveAndClose() async {
         if await commit() {
-            onSavedAndClosed?()
+            onSavedAndClosed?("Saved")
         }
+    }
+
+    // The other bottom buttons: save, do the action, then close. Like Save,
+    // they leave the window open (with the error shown) when anything fails.
+
+    public func completeAndClose() async {
+        guard await commit(), await complete() else { return }
+        onSavedAndClosed?("Completed")
+    }
+
+    public func reopenAndClose() async {
+        guard await commit(), await setStatus(.todo) else { return }
+        onSavedAndClosed?("Reopened")
+    }
+
+    public func moveToTomorrowAndClose() async {
+        guard await commit(), await moveToTomorrow() else { return }
+        onSavedAndClosed?("Moved to tomorrow")
     }
 
     public func dismissError() {
@@ -682,9 +700,10 @@ public final class DetailViewModel {
 
     /// Completes the item (FR-14). Refuses while a prerequisite is open
     /// unless `force` is set (the "override with a confirmation" path).
-    public func complete(force: Bool = false) async {
+    @discardableResult
+    public func complete(force: Bool = false) async -> Bool {
         await commit()
-        guard let item = item, !isSaving else { return }
+        guard let item = item, !isSaving else { return false }
 
         isSaving = true
         defer { isSaving = false }
@@ -700,21 +719,24 @@ public final class DetailViewModel {
             status = updated.status
             lastSavedAt = clock()
             await reloadRelated()
+            return true
         } catch CompleteTask.Error.blocked {
             let names = blockers.map(\.title).joined(separator: ", ")
             lastError = names.isEmpty ? "This item is blocked." : "Blocked by: \(names)"
         } catch {
             lastError = error.localizedDescription
         }
+        return false
     }
 
     /// Changes the stored status (FR-20 status pill). `.done` routes through
     /// `CompleteTask` so the blocker guard applies; `.blocked` is derived and
     /// never stored, so it is ignored.
-    public func setStatus(_ newStatus: Status) async {
+    @discardableResult
+    public func setStatus(_ newStatus: Status) async -> Bool {
         await commit()
-        guard let item = item, !isSaving else { return }
-        guard newStatus != .blocked, newStatus != item.status else { return }
+        guard let item = item, !isSaving else { return false }
+        guard newStatus != .blocked, newStatus != item.status else { return false }
 
         isSaving = true
         defer { isSaving = false }
@@ -736,12 +758,14 @@ public final class DetailViewModel {
             status = updated.status
             lastSavedAt = clock()
             await reloadRelated()
+            return true
         } catch CompleteTask.Error.blocked {
             let names = blockers.map(\.title).joined(separator: ", ")
             lastError = names.isEmpty ? "This item is blocked." : "Blocked by: \(names)"
         } catch {
             lastError = error.localizedDescription
         }
+        return false
     }
 
     /// Changes the priority (FR-20 priority pill).
@@ -765,9 +789,10 @@ public final class DetailViewModel {
     }
 
     /// Moves the due time to the next working day's EOB (FR-42/43).
-    public func moveToTomorrow() async {
+    @discardableResult
+    public func moveToTomorrow() async -> Bool {
         await commit()
-        guard let item = item, !isSaving else { return }
+        guard let item = item, !isSaving else { return false }
 
         isSaving = true
         defer { isSaving = false }
@@ -785,9 +810,11 @@ public final class DetailViewModel {
             isApplying = false
             lastSavedAt = clock()
             await reloadRelated()
+            return true
         } catch {
             lastError = error.localizedDescription
         }
+        return false
     }
 
     /// Soft-deletes the item (FR-32), reconnecting any dependency chain it

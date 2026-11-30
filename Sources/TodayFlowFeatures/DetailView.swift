@@ -1613,6 +1613,7 @@ public struct DetailView: View {
     private var actionsRow: some View {
         HStack(spacing: 12) {
             Button(role: .destructive) {
+                endEditing()
                 Task { await model.delete() }
             } label: {
                 Label("Delete", systemImage: "trash")
@@ -1623,17 +1624,20 @@ public struct DetailView: View {
             Spacer()
 
             Button("Move to tomorrow") {
-                Task { await model.moveToTomorrow() }
+                endEditing()
+                Task { await model.moveToTomorrowAndClose() }
             }
             .help("Reschedule to the next working day")
 
             if model.item?.status.isComplete == true {
                 Button("Reopen") {
-                    Task { await model.setStatus(.todo) }
+                    endEditing()
+                    Task { await model.reopenAndClose() }
                 }
             } else {
                 Button {
-                    Task { await model.complete() }
+                    endEditing()
+                    Task { await model.completeAndClose() }
                 } label: {
                     Label("Complete", systemImage: "checkmark")
                 }
@@ -1656,11 +1660,16 @@ public struct DetailView: View {
     /// saves; the model closes the window only when the save is confirmed.
     @MainActor
     private func saveAndClose() {
+        endEditing()
+        Task { await model.saveAndClose() }
+    }
+
+    @MainActor
+    private func endEditing() {
         focusedField = nil
         #if canImport(AppKit)
         NSApp.keyWindow?.makeFirstResponder(nil)
         #endif
-        Task { await model.saveAndClose() }
     }
 
     // MARK: Loading / missing

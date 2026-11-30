@@ -31,6 +31,12 @@ public final class GRDBSettingRepository: SettingRepository, Sendable {
 
     public func set(_ valueJson: String, for key: String) async throws {
         try await queue.write { db in
+            if key == SettingKeys.workTrays {
+                let old = try String.fetchOne(
+                    db, sql: "SELECT value_json FROM setting WHERE key = ?", arguments: [key]
+                )
+                try Self.logTrayMoves(db, from: Self.trayNames(old), to: Self.trayNames(valueJson))
+            }
             try db.execute(
                 sql: """
                     INSERT INTO setting (key, value_json) VALUES (?, ?)
@@ -38,6 +44,32 @@ public final class GRDBSettingRepository: SettingRepository, Sendable {
                     """,
                 arguments: [key, valueJson]
             )
+        }
+    }
+
+    /// Task id → the tray it is in.
+    private static func trayNames(_ json: String?) -> [UUIDv7: (tray: UUIDv7, name: String)] {
+        guard let json,
+              let trays = try? JSONDecoder().decode([WorkTray].self, from: Data(json.utf8))
+        else { return [:] }
+        var names: [UUIDv7: (tray: UUIDv7, name: String)] = [:]
+        for tray in trays {
+            for id in tray.itemIds { names[id] = (tray.id, tray.name) }
+        }
+        return names
+    }
+
+    /// The log's entries for tasks put in, moved between or taken out of trays.
+    private static func logTrayMoves(
+        _ db: Database,
+        from old: [UUIDv7: (tray: UUIDv7, name: String)],
+        to new: [UUIDv7: (tray: UUIDv7, name: String)]
+    ) throws {
+        for (id, place) in new where old[id]?.tray != place.tray {
+            try ActivityLog.note(db, itemId: id.uuid.uuidString, "Moved to tray “\(place.name)”")
+        }
+        for (id, place) in old where new[id] == nil {
+            try ActivityLog.note(db, itemId: id.uuid.uuidString, "Removed from tray “\(place.name)”")
         }
     }
 

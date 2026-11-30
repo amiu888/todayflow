@@ -274,6 +274,17 @@ public struct GRDBContactRepository: ContactRepository {
                     SqlTimestamp.encode(Date()),
                 ]
             )
+            if db.changesCount > 0 {
+                let name = try String.fetchOne(
+                    db,
+                    sql: "SELECT TRIM(first_name || ' ' || last_name) FROM contact WHERE id = ?",
+                    arguments: [contactId.uuid.uuidString]
+                ) ?? ""
+                try ActivityLog.note(
+                    db, itemId: taskId.uuid.uuidString,
+                    name.isEmpty ? "Added a contact" : "Added contact “\(name)”"
+                )
+            }
         }
     }
 
@@ -283,6 +294,17 @@ public struct GRDBContactRepository: ContactRepository {
                 sql: "DELETE FROM task_contact WHERE task_id = ? AND contact_id = ?",
                 arguments: [taskId.uuid.uuidString, contactId.uuid.uuidString]
             )
+            if db.changesCount > 0 {
+                let name = try String.fetchOne(
+                    db,
+                    sql: "SELECT TRIM(first_name || ' ' || last_name) FROM contact WHERE id = ?",
+                    arguments: [contactId.uuid.uuidString]
+                ) ?? ""
+                try ActivityLog.note(
+                    db, itemId: taskId.uuid.uuidString,
+                    name.isEmpty ? "Removed a contact" : "Removed contact “\(name)”"
+                )
+            }
         }
     }
 

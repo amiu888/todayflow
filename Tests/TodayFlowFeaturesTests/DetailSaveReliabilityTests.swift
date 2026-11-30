@@ -87,7 +87,7 @@ func aSaveThatKeepsFailingKeepsTheEditsAndTellsTheUser() async {
     await repository.setFailures(10)
 
     var closed = false
-    model.onSavedAndClosed = { closed = true }
+    model.onSavedAndClosed = { _ in closed = true }
     model.edit.descriptionMd = "Important notes"
     await model.saveAndClose()
 
@@ -161,7 +161,7 @@ func saveAndCloseClosesWhenNothingChangedAndRejectsAnEmptyTitle() async {
     let item = WorkItem(title: "Draft")
     let model = await makeModel(repository, item: item)
     var closes = 0
-    model.onSavedAndClosed = { closes += 1 }
+    model.onSavedAndClosed = { _ in closes += 1 }
 
     await model.saveAndClose()
     #expect(closes == 1)
@@ -206,4 +206,43 @@ func attachmentsAreListedNewestFirstAndCanBeRenamedAndDescribed() async {
     await model.renameAttachment(older.id, to: "   ")
     #expect(model.lastError == "An attachment name can't be empty.")
     #expect(await attachments.attachments(for: item.id).first { $0.id == older.id }?.displayName == "Signed contract")
+}
+
+@Test @MainActor
+func everyBottomButtonClosesTheWindow() async {
+    let model = await makeModel(ControlledRepository(), item: WorkItem(title: "Draft"))
+    var messages: [String] = []
+    model.onSavedAndClosed = { messages.append($0) }
+
+    await model.moveToTomorrowAndClose()
+    await model.completeAndClose()
+    await model.reopenAndClose()
+    await model.saveAndClose()
+    #expect(messages == ["Moved to tomorrow", "Completed", "Reopened", "Saved"])
+
+    var closed = false
+    model.onClosed = { closed = true }
+    await model.delete()
+    #expect(closed)
+}
+
+@Test @MainActor
+func aBottomButtonThatCannotSaveKeepsTheWindowOpen() async {
+    let repository = ControlledRepository()
+    let item = WorkItem(title: "Draft")
+    let model = await makeModel(repository, item: item)
+    var closes = 0
+    model.onSavedAndClosed = { _ in closes += 1 }
+
+    model.edit.title = "  "
+    await model.completeAndClose()
+    #expect(closes == 0)
+    #expect(model.lastError != nil)
+    #expect(await repository.item(item.id)?.status == .todo)
+
+    model.edit.title = "Draft"
+    await repository.setFailures(10)
+    await model.moveToTomorrowAndClose()
+    #expect(closes == 0)
+    #expect(model.lastError != nil)
 }

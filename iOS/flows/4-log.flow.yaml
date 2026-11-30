@@ -1,0 +1,10 @@
+# Today ▸ Log lists what the other flows did; a tap opens the task.
+- expect: "Trays"
+- wait: 1
+- tap: [85, 84]             # Log
+- expect: "Added to-do"
+- wait: 1
+- screenshot: shots/4-log.png
+- tap: [200, 493]           # Added to-do "Bring the keys"
+- expect: "0 of 3"
+- screenshot: shots/4-log-task.png

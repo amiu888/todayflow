@@ -299,7 +299,11 @@ public final class GRDBWorkItemRepository: WorkItemRepository, Sendable {
             )
         }
 
-        if old.startAt != new.startAt || old.endAt != new.endAt {
+        // Stored dates are rounded to milliseconds; compare them that way, or
+        // an untouched date logs as a change.
+        if SqlTimestamp.encode(old.startAt) != SqlTimestamp.encode(new.startAt)
+            || SqlTimestamp.encode(old.endAt) != SqlTimestamp.encode(new.endAt)
+        {
             events.append(
                 event(
                     .scheduled,
@@ -339,6 +343,25 @@ public final class GRDBWorkItemRepository: WorkItemRepository, Sendable {
             )
         } else if old.descriptionMd != new.descriptionMd {
             events.append(event(.edited, "Edited description"))
+        }
+
+        if old.summary != new.summary {
+            events.append(event(.edited, "Edited summary"))
+        }
+        for tag in new.tags where !old.tags.contains(tag) {
+            events.append(event(.edited, "Added tag #\(tag)"))
+        }
+        for tag in old.tags where !new.tags.contains(tag) {
+            events.append(event(.edited, "Removed tag #\(tag)"))
+        }
+        if old.estimatedMinutes != new.estimatedMinutes {
+            events.append(event(.edited, new.estimatedMinutes.map { "Estimate: \($0) min" } ?? "Estimate removed"))
+        }
+        if old.recurrence != new.recurrence {
+            events.append(event(.edited, "Repeat: \(new.recurrence?.shortLabel ?? "Never")"))
+        }
+        if old.color != new.color {
+            events.append(event(.edited, "Changed color"))
         }
 
         return events
