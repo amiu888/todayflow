@@ -86,6 +86,11 @@ struct DescriptionNotesView: View {
                     .frame(minHeight: 40, maxHeight: 120)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("New note")
+                    .onChange(of: newText) { _, text in
+                        // Rows pasted from Excel or a web page become a table.
+                        let converted = TextTable.convertingTabSeparatedRows(in: text)
+                        if converted != text { newText = converted }
+                    }
             }
             .padding(8)
             .background(
@@ -96,6 +101,11 @@ struct DescriptionNotesView: View {
                 RoundedRectangle(cornerRadius: DesignTokens.Spacing.cornerRadius, style: .continuous)
                     .stroke(composerFocused ? DesignTokens.Palette.accent.opacity(0.7) : DesignTokens.Palette.hairline)
             )
+            if TextTable.containsTable(newText) {
+                NoteTextView(newText, font: .callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("task-notes-table-preview")
+            }
             if composerFocused || !newText.isEmpty {
                 HStack(spacing: 8) {
                     AIRewriteButton(text: newText, field: "New note", applyTitle: "Use This") { text in
@@ -137,13 +147,8 @@ struct DescriptionNotesView: View {
                 if editingId == note.id {
                     editor(note)
                 } else {
-                    Text(LocalizedStringKey(note.text))
-                        .font(.body)
-                        .lineSpacing(3)
+                    NoteTextView(note.text)
                         .foregroundStyle(DesignTokens.Palette.textPrimary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(.bottom, isLast ? 0 : 16)
@@ -222,6 +227,10 @@ struct DescriptionNotesView: View {
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 60, maxHeight: 220)
                 .fixedSize(horizontal: false, vertical: true)
+                .onChange(of: editText) { _, text in
+                    let converted = TextTable.convertingTabSeparatedRows(in: text)
+                    if converted != text { editText = converted }
+                }
                 .padding(6)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)

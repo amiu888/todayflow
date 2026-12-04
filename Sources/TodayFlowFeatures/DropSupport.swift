@@ -18,7 +18,14 @@ public enum CaptureDropTypes {
         .plainText,
         .html,
         .rtf,
-    ] + webCustomData
+    ] + emailMessages + webCustomData
+
+    /// Messages dragged out of Outlook for Mac (and Mail's message list) as a
+    /// promised `.eml` file with no file URL, link or text beside it.
+    public static let emailMessages: [UTType] = [
+        .emailMessage,
+        UTType(importedAs: "com.apple.mail.email"),
+    ]
 
     /// Private web drag data. Jira board/backlog cards only carry this when
     /// dragged out of Chrome or Safari, so without it the drop is refused.

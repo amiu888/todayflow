@@ -58,6 +58,16 @@ public struct DroppedObjectLoader {
             return object
         }
 
+        // Outlook for Mac: a promised `.eml` (`com.apple.mail.email`) and
+        // nothing else. Copy it out before the promise's temp file goes away.
+        if let emailType = Self.emailType(in: provider.registeredTypeIdentifiers),
+           let url = await loadEmailFile(provider, type: emailType)
+        {
+            var object = Self.object(forFileURL: url, sourceApp: sourceApp ?? "outlook")
+            object.isFilePromise = true
+            return object
+        }
+
         if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
            let url = await loadURL(provider, type: .url)
         {
@@ -334,8 +344,8 @@ public struct DroppedObjectLoader {
     /// Materializes a promised file (or an in-place file representation) and
     /// returns its temporary URL. Tries each registered type because promise
     /// providers list the concrete type before the generic promise type.
-    private func loadInPlaceFile(_ provider: NSItemProvider) async -> URL? {
-        for type in provider.registeredTypeIdentifiers {
+    private func loadInPlaceFile(_ provider: NSItemProvider, types: [String]? = nil) async -> URL? {
+        for type in types ?? provider.registeredTypeIdentifiers {
             let url: URL? = await withCheckedContinuation { continuation in
                 provider.loadInPlaceFileRepresentation(forTypeIdentifier: type) { url, _, _ in
                     continuation.resume(returning: url)
@@ -344,6 +354,43 @@ public struct DroppedObjectLoader {
             if let url { return url }
         }
         return nil
+    }
+
+    /// The email-message type a provider offers (`com.apple.mail.email`,
+    /// `public.email-message` or one conforming to it), if any.
+    nonisolated static func emailType(in identifiers: [String]) -> String? {
+        identifiers.first { id in
+            id == "com.apple.mail.email"
+                || UTType(id)?.conforms(to: .emailMessage) == true
+        }
+    }
+
+    private func loadEmailFile(_ provider: NSItemProvider, type: String) async -> URL? {
+        // Copy first: the provider deletes its file as soon as the load ends.
+        if let url = await loadFileCopy(provider, type: type) { return url }
+        return await loadInPlaceFile(provider, types: [type])
+    }
+
+    /// Copies a file representation to a temporary folder of our own; the
+    /// provider deletes its file when the load finishes.
+    private func loadFileCopy(_ provider: NSItemProvider, type: String) async -> URL? {
+        await withCheckedContinuation { continuation in
+            provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+                guard let url else { return continuation.resume(returning: nil) }
+                let folder = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("TodayFlowDrop-\(UUID().uuidString)", isDirectory: true)
+                var name = url.lastPathComponent
+                if url.pathExtension.isEmpty { name += ".eml" }
+                let copy = folder.appendingPathComponent(name)
+                do {
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    try FileManager.default.copyItem(at: url, to: copy)
+                    continuation.resume(returning: copy)
+                } catch {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
     }
 
     /// A source hint encoded in custom pasteboard types. Teams, Outlook, and
@@ -450,6 +497,8 @@ public struct DroppedObjectLoader {
 
     public static let pasteboardTypes: [NSPasteboard.PasteboardType] = [
         .fileURL, .URL, .string, .html, .rtf,
+        NSPasteboard.PasteboardType("com.apple.mail.email"),
+        NSPasteboard.PasteboardType(UTType.emailMessage.identifier),
         NSPasteboard.PasteboardType(UTType(importedAs: "public.vcard").identifier),
     ] + imagePasteboardTypes
         + WebCustomData.pasteboardTypes.map { NSPasteboard.PasteboardType($0) }

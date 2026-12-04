@@ -187,8 +187,7 @@ struct PhoneDetailView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Text(note.text)
-                        .textSelection(.enabled)
+                    NoteTextView(note.text)
                 }
                 .swipeActions {
                     Button("Delete", systemImage: "trash", role: .destructive) {
@@ -421,6 +420,10 @@ struct PhoneDetailView: View {
     private var noteBar: some View {
         HStack(spacing: 8) {
             TextField("Add a note…", text: $noteText, axis: .vertical)
+                .onChange(of: noteText) { _, text in
+                    let converted = TextTable.convertingTabSeparatedRows(in: text)
+                    if converted != text { noteText = converted }
+                }
                 .lineLimit(1...4)
                 .focused($noteFocused)
                 .padding(.horizontal, 12).padding(.vertical, 8)
