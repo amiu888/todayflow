@@ -9,7 +9,7 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
 - Core (entities, use cases, ports), Persistence (GRDB, outbox, FTS), Recognition
   (eleven recognizers + pipeline), Design, Features, Mac composition root,
   TodayFlowAI (OpenAI-compatible client + four AI features), TodayFlowSync (server sync: `SyncClient`, `SyncRunner`).
-- `swift build` is warning-free; `swift test` passes **1,029 tests**; the XCUITest suite has 22 cases.
+- `swift build` is warning-free; `swift test` passes **1,053 tests**; the XCUITest suite has 22 cases.
 - Daily database backups (keep 7) and JSON/CSV export are implemented (NFR-09).
 - Schema v2 adds an append-only `activity` audit table; GRDB repositories record
   who/when/source-app/location for creates, edits, status, links, drops, reminders.
@@ -74,6 +74,11 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
 - Add link: `LinkPickerView` (Mac popover from Links ▸ Add link…, iPhone Related ▸ Add Related Task)
   with type-ahead, Open/Closed/All filter, "Related"/"Blocked by", already-linked and "Duplicate?"
   marks (Core `LinkPicker`). It reloads the task list on open. A reverse "related" link is a duplicate.
+- Drops: Outlook/Mail messages arrive as file promises. SwiftUI may hand `onDrop` zero providers,
+  so `WindowManager.handleDrop`, the capture sheet and the menu-bar icon read
+  `DroppedObjectLoader.filePromises(on:)` from the drag pasteboard and `receive` them.
+- Property tests: `Tests/TodayFlowCoreTests/Properties/` (seeded `Gen`, `Property.forAll`;
+  `PBT_COUNT`, `PBT_SEED=random`). Found the table backslash and emoji-padding bugs.
 - `scripts/testflight.sh` tests, archives and uploads the iPhone app (Claude runs it).
 - `-seedSample` (Mac and iPhone, `SampleData`) fills an empty database for screenshots.
 

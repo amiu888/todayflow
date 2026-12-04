@@ -227,13 +227,21 @@ public final class WindowManager: NSObject, NSWindowDelegate {
         // the drop callback returns. Snapshot the drag pasteboard synchronously
         // first; it is the most reliable source for Finder file drags.
         let pasteboardFallback = DroppedObjectLoader.objectsFromDragPasteboard()
+        // Outlook and Mail drag a message as a file promise. SwiftUI accepts
+        // it but may hand over no providers, so read the promise here, while
+        // the drag pasteboard still exists.
+        let dragPasteboard = NSPasteboard(name: .drag)
+        let promises = DroppedObjectLoader.filePromises(on: dragPasteboard)
+        let promiseSource = DroppedObjectLoader.sourceAppHint(
+            from: (dragPasteboard.types ?? []).map(\.rawValue)
+        ) ?? DroppedObjectLoader.externalSourceApp()
         DropDiagnostics.log(
             "drop providers=\(providers.count) "
                 + "types=\(providers.map(\.registeredTypeIdentifiers)) "
-                + "pasteboardFallback=\(pasteboardFallback.count)"
+                + "pasteboardFallback=\(pasteboardFallback.count) promises=\(promises.count)"
         )
 
-        guard !providers.isEmpty || !pasteboardFallback.isEmpty else {
+        guard !providers.isEmpty || !pasteboardFallback.isEmpty || !promises.isEmpty else {
             DropDiagnostics.log("drop: no providers and no pasteboard objects")
             return false
         }
@@ -242,7 +250,10 @@ public final class WindowManager: NSObject, NSWindowDelegate {
         let splitIntoTasks = NSEvent.modifierFlags.contains(.option)
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let loaded = await self.dropLoader.load(from: providers)
+            var loaded = await self.dropLoader.load(from: providers)
+            if loaded.isEmpty, !promises.isEmpty {
+                loaded = await DroppedObjectLoader.receive(promises, sourceApp: promiseSource)
+            }
             let objects = loaded.isEmpty ? pasteboardFallback : loaded
             DropDiagnostics.log("drop: loaded=\(loaded.count) using=\(objects.count)")
             guard !objects.isEmpty else {
@@ -445,7 +456,7 @@ public final class WindowManager: NSObject, NSWindowDelegate {
 
     /// A drop whose provider vended nothing (a source app can offer an
     /// unsupported private type) should say so instead of failing silently.
-    private func presentDropError() {
+    func presentDropError() {
         let alert = NSAlert()
         alert.messageText = "Couldn’t read that drop"
         alert.informativeText = "The app didn’t provide a file, link, image, or text this app can read. Try dragging it from Finder or copying and pasting it."

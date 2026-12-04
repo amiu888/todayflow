@@ -64,18 +64,40 @@ public final class StatusItemController: NSObject {
         dropView.canDrop = { DroppedObjectLoader.canRead($0) }
         dropView.onDrop = { [weak self] pasteboard in
             guard let self else { return false }
-            let objects = DroppedObjectLoader.objects(from: pasteboard)
-            guard !objects.isEmpty else { return false }
-            self.windowManager.receiveDrop(
-                objects,
-                splitIntoTasks: NSEvent.modifierFlags.contains(.option)
+            let splitIntoTasks = NSEvent.modifierFlags.contains(.option)
+            let types = (pasteboard.types ?? []).map(\.rawValue)
+            // Outlook and Mail drag a message as a promised file that is only
+            // written when asked; the pasteboard itself has no file or text.
+            let promises = DroppedObjectLoader.filePromises(on: pasteboard)
+            let fallback = DroppedObjectLoader.objects(from: pasteboard)
+            DropDiagnostics.log(
+                "menu-bar drop types=\(types) promises=\(promises.count) objects=\(fallback.count)"
             )
+            if !promises.isEmpty {
+                let sourceApp = DroppedObjectLoader.sourceAppHint(from: types)
+                    ?? DroppedObjectLoader.externalSourceApp()
+                Task { @MainActor [weak self] in
+                    let received = await DroppedObjectLoader.receive(promises, sourceApp: sourceApp)
+                    let objects = received.isEmpty ? fallback : received
+                    DropDiagnostics.log("menu-bar drop: received=\(received.count) using=\(objects.count)")
+                    guard let self else { return }
+                    guard !objects.isEmpty else { return self.windowManager.presentDropError() }
+                    self.windowManager.receiveDrop(objects, splitIntoTasks: splitIntoTasks)
+                }
+                return true
+            }
+            guard !fallback.isEmpty else { return false }
+            self.windowManager.receiveDrop(fallback, splitIntoTasks: splitIntoTasks)
             return true
         }
         dropView.onClick = { [weak self] isRightClick in
             self?.handleStatusClick(isRightClick: isRightClick)
         }
-        dropView.registerForDraggedTypes(DroppedObjectLoader.pasteboardTypes)
+        // File promises (Outlook, Mail) list only promise types on the drag.
+        dropView.registerForDraggedTypes(
+            DroppedObjectLoader.pasteboardTypes
+                + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
+        )
         button.addSubview(dropView)
         NSLayoutConstraint.activate([
             dropView.leadingAnchor.constraint(equalTo: button.leadingAnchor),

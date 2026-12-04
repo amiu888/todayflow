@@ -49,4 +49,18 @@ struct TextTableTests {
         guard case let .table(table)? = TextTable.blocks(in: converted).first else { Issue.record("no table"); return }
         #expect(table.rows == [["1", "x|y", ""]])
     }
+
+    /// Found by CorePropertyTests: backslashes were read as escapes and dropped.
+    @Test func windowsPathsKeepTheirBackslashes() {
+        let pasted = "Name\tPath\nShared\tC:\\Users\\me\\"
+        guard case let .table(table)? = TextTable.blocks(in: TextTable.convertingTabSeparatedRows(in: pasted)).first
+        else { Issue.record("no table"); return }
+        #expect(table.rows == [["Shared", "C:\\Users\\me\\"]])
+    }
+
+    /// Found by CorePropertyTests: padding cut an emoji in half.
+    @Test func emojiCellsAreNotCutInHalf() {
+        let table = TextTable.Table(header: ["a", "b"], rows: [["x", "|😀"]])
+        #expect(TextTable.blocks(in: table.markdown) == [.table(table)])
+    }
 }

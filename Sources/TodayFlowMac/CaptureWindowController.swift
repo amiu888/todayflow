@@ -113,10 +113,18 @@ public final class CaptureWindowController {
         // Some apps withdraw the drag item after the callback returns, so
         // snapshot the drag pasteboard synchronously as a fallback.
         let pasteboardFallback = DroppedObjectLoader.objectsFromDragPasteboard()
-        guard !providers.isEmpty || !pasteboardFallback.isEmpty else { return false }
+        let dragPasteboard = NSPasteboard(name: .drag)
+        let promises = DroppedObjectLoader.filePromises(on: dragPasteboard)
+        let promiseSource = DroppedObjectLoader.sourceAppHint(
+            from: (dragPasteboard.types ?? []).map(\.rawValue)
+        ) ?? DroppedObjectLoader.externalSourceApp()
+        guard !providers.isEmpty || !pasteboardFallback.isEmpty || !promises.isEmpty else { return false }
         Task { @MainActor [weak self, weak model] in
             guard let self, let model else { return }
-            let loaded = await DroppedObjectLoader().load(from: providers)
+            var loaded = await DroppedObjectLoader().load(from: providers)
+            if loaded.isEmpty, !promises.isEmpty {
+                loaded = await DroppedObjectLoader.receive(promises, sourceApp: promiseSource)
+            }
             let objects = loaded.isEmpty ? pasteboardFallback : loaded
             guard !objects.isEmpty else {
                 model.reportDropFailure()

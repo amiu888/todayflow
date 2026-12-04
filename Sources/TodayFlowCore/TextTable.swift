@@ -25,7 +25,9 @@ public enum TextTable {
             let all = [cells(header)] + rows.map(cells)
             let widths = (0..<columns).map { column in max(3, all.map { $0[column].count }.max() ?? 3) }
             func line(_ row: [String]) -> String {
-                "| " + row.enumerated().map { $1.padding(toLength: widths[$0], withPad: " ", startingAt: 0) }
+                // Pad by characters; `padding(toLength:)` counts UTF-16 units and
+                // would cut an emoji in half.
+                "| " + row.enumerated().map { $1 + String(repeating: " ", count: max(0, widths[$0] - $1.count)) }
                     .joined(separator: " | ") + " |"
             }
             let rule = "| " + (0..<columns).map { column -> String in
@@ -95,21 +97,26 @@ public enum TextTable {
         guard trimmed.contains("|") else { return nil }
         if trimmed.hasPrefix("|") { trimmed.removeFirst() }
         if trimmed.hasSuffix("|"), !trimmed.hasSuffix("\\|") { trimmed.removeLast() }
+        // As in GitHub tables, only `\|` is an escape; every other backslash
+        // is kept (a Windows path like C:\Users stays as typed).
         var cells: [String] = []
         var current = ""
-        var escaped = false
-        for character in trimmed {
-            if escaped {
-                current.append(character)
-                escaped = false
-            } else if character == "\\" {
-                escaped = true
-            } else if character == "|" {
+        let characters = Array(trimmed)
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            if character == "\\", index + 1 < characters.count, characters[index + 1] == "|" {
+                current.append("|")
+                index += 2
+                continue
+            }
+            if character == "|" {
                 cells.append(current.trimmingCharacters(in: .whitespaces))
                 current = ""
             } else {
                 current.append(character)
             }
+            index += 1
         }
         cells.append(current.trimmingCharacters(in: .whitespaces))
         return cells

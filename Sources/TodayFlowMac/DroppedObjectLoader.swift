@@ -410,7 +410,7 @@ public struct DroppedObjectLoader {
     /// The app the user dragged from. Returns nil when TodayFlow itself is
     /// frontmost (for example ⌘V paste), so the log never claims TodayFlow
     /// supplied its own clipboard content.
-    private static func externalSourceApp() -> String? {
+    static func externalSourceApp() -> String? {
         guard let identifier = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
               identifier != Bundle.main.bundleIdentifier
         else { return nil }
@@ -503,9 +503,78 @@ public struct DroppedObjectLoader {
     ] + imagePasteboardTypes
         + WebCustomData.pasteboardTypes.map { NSPasteboard.PasteboardType($0) }
 
+    /// The file promises on a drag pasteboard (Outlook and Mail messages,
+    /// calendar events). Empty when the drag carries real files.
+    public static func filePromises(on pasteboard: NSPasteboard) -> [NSFilePromiseReceiver] {
+        guard pasteboard.availableType(from: [.fileURL]) == nil else { return [] }
+        return pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver] ?? []
+    }
+
+    /// Asks the source app to write each promised file into a folder of our
+    /// own and returns them as objects. Gives up on a promise after `timeout`.
+    public static func receive(
+        _ promises: [NSFilePromiseReceiver],
+        sourceApp: String?,
+        timeout: TimeInterval = 30
+    ) async -> [DroppedObject] {
+        var objects: [DroppedObject] = []
+        for promise in promises {
+            let folder = FileManager.default.temporaryDirectory
+                .appendingPathComponent("TodayFlowDrop-\(UUID().uuidString)", isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let expected = max(1, promise.fileNames.count)
+            let urls: [URL] = await withCheckedContinuation { continuation in
+                let collector = PromiseCollector(expected: expected, continuation: continuation)
+                promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: .main) { url, error in
+                    if let error { DropDiagnostics.log("drop: promise failed \(error.localizedDescription)") }
+                    collector.add(error == nil ? url : nil)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { collector.finish() }
+            }
+            for url in urls {
+                var object = Self.object(forFileURL: url, sourceApp: sourceApp)
+                object.isFilePromise = true
+                objects.append(object)
+            }
+        }
+        return objects
+    }
+
+    /// Collects the files of one promise; resumes once, when all arrived or on timeout.
+    private final class PromiseCollector: @unchecked Sendable {
+        private let lock = NSLock()
+        private var urls: [URL] = []
+        private var remaining: Int
+        private var continuation: CheckedContinuation<[URL], Never>?
+
+        init(expected: Int, continuation: CheckedContinuation<[URL], Never>) {
+            remaining = expected
+            self.continuation = continuation
+        }
+
+        func add(_ url: URL?) {
+            lock.lock()
+            if let url { urls.append(url) }
+            remaining -= 1
+            let done = remaining <= 0
+            lock.unlock()
+            if done { finish() }
+        }
+
+        func finish() {
+            lock.lock()
+            let continuation = self.continuation
+            self.continuation = nil
+            let urls = self.urls
+            lock.unlock()
+            continuation?.resume(returning: urls)
+        }
+    }
+
     /// True when a drag contains something the app can turn into an object.
     public static func canRead(_ pasteboard: NSPasteboard) -> Bool {
         pasteboard.types?.contains(where: pasteboardTypes.contains) == true
+            || !filePromises(on: pasteboard).isEmpty
             || !objects(from: pasteboard).isEmpty
     }
 
