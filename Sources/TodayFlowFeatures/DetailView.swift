@@ -39,6 +39,7 @@ public struct DetailView: View {
     @State private var showSaved = false
     @State private var savedFeedbackTask: Task<Void, Never>?
     @State private var showingContactPicker = false
+    @State private var showLinkPicker = false
     @State private var contactSearch = ""
     @State private var newContactName = ""
     @State private var newContactEmail = ""
@@ -1437,24 +1438,18 @@ public struct DetailView: View {
                 Spacer()
 
                 if !model.linkCandidates.isEmpty {
-                    Menu("Add link") {
-                        Menu("Blocked by") {
-                            ForEach(model.linkCandidates) { candidate in
-                                Button(candidate.title) {
-                                    Task { await model.addLink(to: candidate.id, kind: .blocks) }
-                                }
-                            }
-                        }
-                        Menu("Related") {
-                            ForEach(model.linkCandidates) { candidate in
-                                Button(candidate.title) {
-                                    Task { await model.addLink(to: candidate.id, kind: .relatesTo) }
-                                }
-                            }
-                        }
+                    Button {
+                        showLinkPicker = true
+                    } label: {
+                        Label("Add link…", systemImage: "link.badge.plus")
                     }
                     .disabled(model.isSaving)
+                    .help("Search for a task to link as related or as blocking this one")
                     .accessibilityLabel("Add a link")
+                    .accessibilityIdentifier("task-add-link")
+                    .popover(isPresented: $showLinkPicker, arrowEdge: .bottom) {
+                        LinkPickerView(model: model) { showLinkPicker = false }
+                    }
                 }
             }
 

@@ -121,6 +121,10 @@ public final class DetailViewModel {
     public private(set) var related: [WorkItem] = []
     /// Items the "Add link" menu can point at (FR-30).
     public private(set) var linkCandidates: [WorkItem] = []
+    /// Tasks that look related (same ticket, thread, contact, tags), best first.
+    public private(set) var linkSuggestions: [RelatedSuggestion] = []
+    /// Already-linked tasks and how ("Related", "Blocked by", "Blocks").
+    public private(set) var linkedAs: [UUIDv7: String] = [:]
     /// Unfiled tasks that clearly belong with this one (same ticket, thread).
     public struct RelatedHint: Hashable, Sendable {
         public var count: Int
@@ -302,9 +306,13 @@ public final class DetailViewModel {
             }
         }
         // "3 related tasks (same ticket …)": only for tasks not filed yet.
+        let suggestions = RelatedTasks.suggest(
+            for: TaskSearchRecord(item: item),
+            among: allItems.map { TaskSearchRecord(item: $0) }
+        )
+        linkSuggestions = suggestions
         if item.kind == .task, item.parentId == nil {
-            let records = allItems.map { TaskSearchRecord(item: $0) }
-            let strong = RelatedTasks.suggest(for: TaskSearchRecord(item: item), among: records)
+            let strong = suggestions
                 .filter { $0.isStrong && $0.item.parentId == nil }
             relatedHint = strong.isEmpty ? nil : RelatedHint(count: strong.count, reason: strong[0].reasons.first ?? "")
         } else {
@@ -344,6 +352,12 @@ public final class DetailViewModel {
                 if let resolved { byId[id] = resolved }
             }
         }
+
+        var linkedNow: [UUIDv7: String] = [:]
+        for link in relatedLinks { linkedNow[link.fromId == item.id ? link.toId : link.fromId] = "Related" }
+        for link in blockingLinks { linkedNow[link.toId] = "Blocks" }
+        for link in blockerLinks { linkedNow[link.fromId] = "Blocked by" }
+        linkedAs = linkedNow
 
         blockers = blockerLinks.compactMap { byId[$0.fromId] }
         blockings = blockingLinks.compactMap { byId[$0.toId] }
@@ -843,10 +857,39 @@ public final class DetailViewModel {
 
     // MARK: Links (driver.md FR-30)
 
+    /// Reloads the tasks the "Add link" picker offers, so tasks made after this
+    /// window opened (or on another device) can be found.
+    public func refreshLinkCandidates() async {
+        guard let item else { return }
+        let allItems = await repository.allItems()
+        linkCandidates = allItems
+            .filter { $0.id != item.id && !$0.isDeleted }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        linkSuggestions = RelatedTasks.suggest(
+            for: TaskSearchRecord(item: item),
+            among: allItems.map { TaskSearchRecord(item: $0) }
+        )
+    }
+
+    /// Rows for the "Add link" picker: type-ahead search, status filter,
+    /// already-linked and likely-duplicate marks (`LinkPicker`).
+    public func linkPickerRows(query: String, filter: LinkPickerStatusFilter) -> [LinkPickerRow] {
+        guard let item else { return [] }
+        return LinkPicker.rows(
+            for: item,
+            candidates: linkCandidates,
+            linked: linkedAs,
+            suggestions: linkSuggestions,
+            query: query,
+            filter: filter
+        )
+    }
+
     /// Adds a `.blocks` or `.relatesTo` link through the Core use case, which
     /// enforces the linked-list shape and rejects cycles.
     public func addLink(to otherId: UUIDv7, kind: ItemLink.Kind) async {
         guard let item, otherId != item.id else { return }
+        lastError = nil
         do {
             let from = kind == .blocks ? otherId : item.id
             let to = kind == .blocks ? item.id : otherId

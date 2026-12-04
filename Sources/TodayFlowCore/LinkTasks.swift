@@ -44,6 +44,11 @@ public struct LinkTasks: Sendable {
         if existing.contains(where: { $0.fromId == from && $0.toId == to && $0.kind == kind }) {
             throw Error.duplicate
         }
+        // "Related" has no direction: B related to A repeats A related to B.
+        if kind == .relatesTo,
+           existing.contains(where: { $0.kind == .relatesTo && $0.fromId == to && $0.toId == from }) {
+            throw Error.duplicate
+        }
 
         if kind == .blocks {
             // Linked-list shape: an item has at most one outgoing and one incoming link.

@@ -22,4 +22,4 @@ print -n "Maria: Can you send me the invoice?\nAlso please book the meeting room
   | xcrun simctl pbcopy $udid
 mkdir -p iOS/flows/shots
 cd iOS/flows
-perl -e "alarm 300; exec @ARGV" terminal-phone test --phone $phone --junit shots/report.xml 1-add-task.flow.yaml 2-paste-chat.flow.yaml 3-delete-undo.flow.yaml 4-log.flow.yaml
+perl -e "alarm 300; exec @ARGV" terminal-phone test --phone $phone --junit shots/report.xml 1-add-task.flow.yaml 2-paste-chat.flow.yaml 3-delete-undo.flow.yaml 4-log.flow.yaml 5-related.flow.yaml

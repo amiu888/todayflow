@@ -98,3 +98,19 @@ struct LinkTasksTests {
         }
     }
 }
+
+struct LinkTasksRelatedDirectionTests {
+    @Test func relatedInTheOtherDirectionIsADuplicate() async throws {
+        let repo = InMemoryWorkItemRepository()
+        let links = InMemoryLinkRepository()
+        let uc = LinkTasks(linkRepository: links, itemRepository: repo)
+        let a = WorkItem(title: "A")
+        let b = WorkItem(title: "B")
+        await repo.seed(a)
+        await repo.seed(b)
+        try await uc.execute(from: a.id, to: b.id, kind: .relatesTo)
+        await #expect(throws: LinkTasks.Error.duplicate) {
+            _ = try await uc.execute(from: b.id, to: a.id, kind: .relatesTo)
+        }
+    }
+}

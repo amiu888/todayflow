@@ -16,6 +16,7 @@ struct PhoneDetailView: View {
     @State private var newTag = ""
     @State private var showingTag = false
     @State private var showingReminder = false
+    @State private var showingLinkPicker = false
     @State private var confirmDelete = false
     @State private var previewURL: URL?
     @State private var suggestions: [PickedTodo] = []
@@ -83,6 +84,10 @@ struct PhoneDetailView: View {
             }
         }
         .sheet(isPresented: $showingReminder) { reminderSheet }
+        .sheet(isPresented: $showingLinkPicker) {
+            LinkPickerView(model: model) { showingLinkPicker = false }
+                .presentationDetents([.large])
+        }
         .confirmationDialog("Delete this task?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await model.delete() } }
         }
@@ -342,20 +347,25 @@ struct PhoneDetailView: View {
             ("Related", model.related),
             ("Subtasks", model.children),
         ].filter { !$0.1.isEmpty }
-        if !groups.isEmpty {
-            Section("Related") {
-                ForEach(groups, id: \.0) { group in
-                    ForEach(group.1) { other in
-                        NavigationLink(value: other.id) {
-                            VStack(alignment: .leading) {
-                                Text(group.0).font(.caption).foregroundStyle(.secondary)
-                                Text(other.title)
-                                    .strikethrough(other.status.isComplete)
-                            }
+        Section("Related") {
+            ForEach(groups, id: \.0) { group in
+                ForEach(group.1) { other in
+                    NavigationLink(value: other.id) {
+                        VStack(alignment: .leading) {
+                            Text(group.0).font(.caption).foregroundStyle(.secondary)
+                            Text(other.title)
+                                .strikethrough(other.status.isComplete)
                         }
                     }
                 }
             }
+            Button {
+                showingLinkPicker = true
+            } label: {
+                Label("Add Related Task", systemImage: "link.badge.plus")
+            }
+            .disabled(model.linkCandidates.isEmpty)
+            .accessibilityIdentifier("phone-add-link")
         }
     }
 

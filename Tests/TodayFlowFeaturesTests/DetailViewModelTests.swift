@@ -784,3 +784,37 @@ func tagSuggestions_comeFromOtherTasksMostUsedFirst() async {
     #expect(f.vm.tagSuggestions(matching: "") == ["ops", "web"])
     #expect(f.vm.tagSuggestions(matching: "W") == ["web"])
 }
+
+@Test @MainActor
+func linkPicker_marksLinkedTasksAndRefusesTheReverseRelatedLink() async {
+    let item = WorkItem(title: "Ship it")
+    let other = WorkItem(title: "Write notes")
+    let f = Fixture(itemId: item.id)
+    await f.repository.seed(item)
+    await f.repository.seed(other)
+    await f.vm.load()
+
+    #expect(f.vm.linkPickerRows(query: "wri", filter: .open).map(\.item.title) == ["Write notes"])
+    await f.vm.addLink(to: other.id, kind: .relatesTo)
+    #expect(f.vm.linkedAs[other.id] == "Related")
+    #expect(f.vm.linkPickerRows(query: "wri", filter: .open).first?.isLinked == true)
+
+    // The same pair from the other task's side is a duplicate.
+    try? await LinkTasks(linkRepository: f.linkRepository, itemRepository: f.repository)
+        .execute(from: other.id, to: item.id, kind: .relatesTo)
+    #expect(await f.linkRepository.allLinks().count == 1)
+}
+
+@Test @MainActor
+func linkPicker_findsATaskMadeAfterTheWindowOpened() async {
+    let item = WorkItem(title: "Review Q4 roadmap")
+    let f = Fixture(itemId: item.id)
+    await f.repository.seed(item)
+    await f.vm.load()
+    await f.repository.seed(WorkItem(title: "review the Q4 roadmap"))
+
+    await f.vm.refreshLinkCandidates()
+    let rows = f.vm.linkPickerRows(query: "", filter: .open)
+    #expect(rows.map(\.item.title) == ["review the Q4 roadmap"])
+    #expect(rows.first?.isPossibleDuplicate == true)
+}

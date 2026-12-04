@@ -1,0 +1,23 @@
+# Task ▸ Add Related Task: duplicate warning, type-ahead, link it.
+# "buy milk!" is a near-copy of flow 1's "Buy milk".
+- launch: com.todayflow.ios
+- expect: "Trays"
+- wait: 1
+- tap: [363, 84]            # ＋
+- expect: "Paste"
+- type: "buy milk!"
+- tap: [353, 100]           # Add
+- expect: "buy milk!"
+- tap: "P2 High, Buy milk"
+- expect: "Notes"
+- scroll: down
+- tap: "Add Related Task"
+- expect: "looks like the same task"
+- type: "mil"
+- expect: "Duplicate?"
+- screenshot: shots/5-picker.png
+- tap: "Duplicate?"         # the "buy milk!" row
+- expect: "Linked"
+- tap: {label: "Done"}
+- expect: "buy milk!"
+- screenshot: shots/5-related.png
