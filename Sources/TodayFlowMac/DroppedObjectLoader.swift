@@ -86,6 +86,15 @@ public struct DroppedObjectLoader {
                     object.text = String(text.prefix(20_000))
                 }
             }
+            // SharePoint links: the browser's link text names the folder or
+            // file when the link itself doesn't (`/:f:/s/Site/Eh…`).
+            if SharePointReference(url: url) != nil {
+                if let name = await loadString(provider, type: Self.urlNameType) {
+                    object.text = String(name.prefix(1_000))
+                } else if let (text, _) = await loadText(provider), text != url.absoluteString {
+                    object.text = String(text.prefix(1_000))
+                }
+            }
             return object
         }
 
@@ -144,6 +153,17 @@ public struct DroppedObjectLoader {
             return DroppedObject(
                 url: jiraURL,
                 text: String(text.prefix(20_000)),
+                sourceApp: sourceApp,
+                uti: .url
+            )
+        }
+        // Only a short drag (a link and its name); longer text stays text.
+        if let (text, _) = plain, text.count <= 500,
+           let sharePointURL = SharePointReference.firstURL(in: text)
+        {
+            return DroppedObject(
+                url: sharePointURL,
+                text: String(text.prefix(1_000)),
                 sourceApp: sourceApp,
                 uti: .url
             )
@@ -270,6 +290,26 @@ public struct DroppedObjectLoader {
     /// Text providers may vend a `String`/`NSString` object rather than a data
     /// representation (this is what `NSItemProvider(object: NSString)` does),
     /// so try the object first and fall back to the data representation.
+    /// `public.url-name`: the link text browsers put next to a dragged link.
+    nonisolated static let urlNameType = "public.url-name"
+
+    private func loadString(_ provider: NSItemProvider, type: String) async -> String? {
+        guard provider.registeredTypeIdentifiers.contains(type) else { return nil }
+        let text: String? = await withCheckedContinuation { continuation in
+            provider.loadItem(forTypeIdentifier: type, options: nil) { item, _ in
+                if let string = item as? String {
+                    continuation.resume(returning: string)
+                } else if let data = item as? Data {
+                    continuation.resume(returning: String(data: data, encoding: .utf8))
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+        let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
     private func loadText(_ provider: NSItemProvider) async -> (String, UTType)? {
         for type in [UTType.utf8PlainText, .plainText, .text] {
             guard provider.hasItemConformingToTypeIdentifier(type.identifier) else { continue }
@@ -661,6 +701,11 @@ public struct DroppedObjectLoader {
                 {
                     object.text = String(text.prefix(20_000))
                 }
+                if SharePointReference(url: url) != nil {
+                    let name = item.string(forType: NSPasteboard.PasteboardType(urlNameType))
+                        ?? text.flatMap { $0 == string ? nil : $0 }
+                    object.text = name.map { String($0.prefix(1_000)) }
+                }
                 return object
             }
             if let data = pngImageData(from: item) {
@@ -710,6 +755,14 @@ public struct DroppedObjectLoader {
                     return DroppedObject(
                         url: jiraURL,
                         text: String(text.prefix(20_000)),
+                        sourceApp: sourceApp,
+                        uti: .url
+                    )
+                }
+                if text.count <= 500, let sharePointURL = SharePointReference.firstURL(in: text) {
+                    return DroppedObject(
+                        url: sharePointURL,
+                        text: String(text.prefix(1_000)),
                         sourceApp: sourceApp,
                         uti: .url
                     )

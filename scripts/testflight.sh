@@ -3,6 +3,8 @@
 #
 #   scripts/testflight.sh            # next build number, then upload
 #   scripts/testflight.sh --no-bump  # upload the build number in project.yml
+#   scripts/testflight.sh --store    # a build for App Review: Settings ▸ Sync
+#                                    # starts empty (no TODAYFLOW_DEFAULT_SERVER)
 #
 # Signs with the Apple account signed in to Xcode (Settings ▸ Accounts) and
 # the team in iOS/signing.env (ignored). TestFlight shows the build to
@@ -25,8 +27,17 @@ if [[ -n "${ASC_KEY_ID:-}" && -n "${ASC_ISSUER_ID:-}" ]]; then
   print "Signing in with the App Store Connect API key"
 fi
 
+bump=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-bump) bump=0 ;;
+    --store) export TODAYFLOW_STORE_BUILD=1 ;;
+    *) print -u2 "Unknown option $arg"; exit 1 ;;
+  esac
+done
+
 build=$(sed -n 's/.*CURRENT_PROJECT_VERSION: "\([0-9]*\)".*/\1/p' iOS/project.yml | head -1)
-if [[ "${1:-}" != "--no-bump" ]]; then
+if (( bump )); then
   build=$((build + 1))
   sed -i '' "s/CURRENT_PROJECT_VERSION: \"[0-9]*\"/CURRENT_PROJECT_VERSION: \"$build\"/" iOS/project.yml
 fi
@@ -47,6 +58,13 @@ xcodebuild archive -project iOS/TodayFlowPhone.xcodeproj -scheme TodayFlowPhone 
   -allowProvisioningUpdates "${auth[@]}" -quiet
 built=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$archive/Info.plist")
 [[ "$built" == "$build" ]] || { print -u2 "Archive has build $built, expected $build."; exit 1; }
+if [[ -n "${TODAYFLOW_STORE_BUILD:-}" ]]; then
+  for app in "$archive"/Products/Applications/*.app; do
+    server=$(/usr/libexec/PlistBuddy -c "Print :TodayFlowDefaultServer" "$app/Info.plist" 2>/dev/null || true)
+    [[ -z "$server" ]] || { print -u2 "Store build still has a default server; nothing uploaded."; exit 1; }
+  done
+  print "Store build: no default server"
+fi
 
 print "4/4 Upload to App Store Connect"
 plist=build/ios-export.plist

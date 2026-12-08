@@ -27,6 +27,8 @@ public enum MetadataKeys {
     public static let jiraProjectKey = "jiraProjectKey"
     public static let jiraSummary = "jiraSummary"
     public static let jiraURL = "jiraURL"
+    public static let sharePointKind = "sharePointKind"
+    public static let sharePointSite = "sharePointSite"
 }
 
 /// ISO-8601 formatting for the string-typed metadata values.

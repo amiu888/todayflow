@@ -21,6 +21,9 @@ public struct Enricher: Sendable {
         for index in result.objects.indices {
             guard result.objects[index].type == .url,
                   result.objects[index].metadata[MetadataKeys.jiraIssueKey] == nil,
+                  // SharePoint pages need a sign-in; the fetched title would
+                  // be "Sign in to your account".
+                  result.objects[index].metadata[MetadataKeys.sharePointKind] == nil,
                   let reference = result.objects[index].reference,
                   let url = URL(string: reference),
                   let scheme = url.scheme?.lowercased(),

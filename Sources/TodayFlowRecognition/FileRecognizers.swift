@@ -24,6 +24,8 @@ public struct FolderRecognizer: ObjectRecognizer {
             metadata: [
                 MetadataKeys.path: url.path,
                 MetadataKeys.size: object.fileSize.map(String.init),
+                // A SharePoint library synced by OneDrive.
+                MetadataKeys.sharePointSite: SharePointReference.syncedLibrary(forPath: url.path),
             ].compactMapValues { $0 },
             suggestedTitle: name
         )

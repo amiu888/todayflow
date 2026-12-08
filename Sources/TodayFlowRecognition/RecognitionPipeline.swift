@@ -53,6 +53,7 @@ public struct RecognitionPipeline: Sendable {
                 PDFRecognizer(),
                 ImageRecognizer(),
                 JiraIssueRecognizer(),
+                SharePointRecognizer(),
                 WebURLRecognizer(),
                 GenericFileRecognizer(),
                 PlainTextRecognizer(),

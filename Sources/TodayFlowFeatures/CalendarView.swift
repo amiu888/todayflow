@@ -163,7 +163,7 @@ public final class CalendarViewModel {
             }
         return Day(
             date: date,
-            isToday: calendar.isDateInToday(date),
+            isToday: calendar.isDate(date, inSameDayAs: clock()),
             isInCurrentMonth: inMonth,
             items: dayItems
         )
