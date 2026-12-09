@@ -1,0 +1,76 @@
+{
+ "steps": [
+  {
+   "shot": "ai-1-off.png",
+   "caption": "Open Settings, then AI. AI stays off until you turn it on.",
+   "ring": [
+    30,
+    209,
+    195,
+    20
+   ]
+  },
+  {
+   "shot": "ai-2-setup.png",
+   "caption": "TodayFlow lists what this Mac already has: Apple Intelligence and local model servers."
+  },
+  {
+   "shot": "ai-2-setup.png",
+   "caption": "Choose Apple Intelligence for on-device email summaries. Nothing to download.",
+   "ring": [
+    30,
+    475,
+    291,
+    20
+   ]
+  },
+  {
+   "shot": "ai-3-chosen.png",
+   "caption": "AI is ready. No account and no API key.",
+   "ring": [
+    19,
+    130,
+    220,
+    18
+   ]
+  },
+  {
+   "shot": "ai-3-chosen.png",
+   "caption": "For every AI feature, click Use next to a local server such as Ollama or LM Studio.",
+   "ring": [
+    619,
+    255,
+    37,
+    18
+   ]
+  },
+  {
+   "shot": "ai-5-local-chosen.png",
+   "caption": "The local model is connected. Nothing leaves this Mac.",
+   "ring": [
+    19,
+    180,
+    350,
+    18
+   ]
+  },
+  {
+   "shot": "ask-2-question.png",
+   "caption": "Then ask about your tasks in plain words.",
+   "ring": [
+    361,
+    88,
+    39,
+    20
+   ]
+  },
+  {
+   "shot": "ask-4-answer.png",
+   "caption": "The answer comes from the model running on your Mac.",
+   "hold": 4.5
+  }
+ ],
+ "out": "public/clips/setup-ai-mac.mp4",
+ "shots": "walkthroughs/shots",
+ "poster": 1
+}

@@ -1,0 +1,58 @@
+{
+ "steps": [
+  {
+   "shot": "settings-Obsidian.png",
+   "caption": "Open Settings, then Obsidian. Choose “This Mac” for a vault folder on this Mac.",
+   "ring": [
+    28,
+    181,
+    272,
+    24
+   ]
+  },
+  {
+   "shot": "obs-2-vault.png",
+   "caption": "Click Choose Vault and pick your vault folder.",
+   "ring": [
+    449,
+    316,
+    121,
+    20
+   ]
+  },
+  {
+   "shot": "obs-3-on.png",
+   "caption": "Turn on “Sync with Obsidian”.",
+   "ring": [
+    544,
+    127,
+    26,
+    15
+   ]
+  },
+  {
+   "shot": "obs-4-synced.png",
+   "caption": "Click Sync now. TodayFlow writes its notes into the vault.",
+   "ring": [
+    30,
+    609,
+    75,
+    20
+   ]
+  },
+  {
+   "text": "Work Vault/\n└── TodayFlow/\n    ├── Tasks.md              two-way: tick a box here, it is done in the app\n    ├── TodayFlow.base        a table of every task for Obsidian Bases\n    ├── Tasks/2026-12/        one note per task\n    ├── Projects/             one note per project\n    └── Daily/                one note per day: done, created, missed",
+   "title": "Your vault after the first sync",
+   "caption": "Your vault gets a TodayFlow folder with a note for every task, project and day.",
+   "hold": 5
+  },
+  {
+   "text": "# TodayFlow\n\n## Overdue\n- [ ] Sign vendor contract #legal due 2026-12-07 at 16:00\n\n## Upcoming\n- [ ] Reply to Maria about the launch due 2026-12-08 at 23:30\n- [ ] Review Q4 roadmap #Q4 due 2026-12-08 at 23:40\n- [ ] Budget draft #Q4 due 2026-12-08 at 23:50\n\n## Done today\n- [x] Call supplier due 2026-12-08 at 23:45",
+   "title": "TodayFlow/Tasks.md",
+   "caption": "Tasks.md syncs both ways: tick a box in Obsidian and the task is done in TodayFlow.",
+   "hold": 5
+  }
+ ],
+ "out": "public/clips/setup-obsidian-mac.mp4",
+ "shots": "walkthroughs/shots"
+}

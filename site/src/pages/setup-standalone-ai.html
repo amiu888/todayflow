@@ -1,0 +1,71 @@
+<section class="wrap page-head">
+  <p class="kicker">Setup guide</p>
+  <h1>Use TodayFlow on its own, with AI that runs on your device</h1>
+  <p class="lede">No server, no account, no cloud. Install the app and start. If you want AI to name tasks, find to-dos and summarize email, it runs on the iPhone or Mac you already have.</p>
+</section>
+
+<section class="wrap prose">
+  <h2>Who this is for</h2>
+  <p>You use TodayFlow on one device, or you are happy for your iPhone and Mac to keep separate lists. You want help reading long emails and screenshots, and you do not want that text sent to a company.</p>
+
+  <h2>On iPhone: nothing to set up</h2>
+  <div class="split">
+    <div>
+      <p>On an iPhone with Apple Intelligence, TodayFlow uses it on the device. There is no switch to find.</p>
+      <ul>
+        <li><b>Paste or share a screenshot</b> and it is read on the phone (Apple’s Vision).</li>
+        <li>Apple Intelligence suggests the <b>title</b> and the <b>to-dos</b>, shown ticked for you to confirm.</li>
+        <li><b>Find To-dos</b> inside a task looks through its notes and screenshots again.</li>
+        <li>On an iPhone without Apple Intelligence, built-in rules do the same job more simply.</li>
+      </ul>
+      <p><a class="text-link" href="/tutorials/iphone/screenshot-to-task/">Step-by-step: screenshot to task</a></p>
+    </div>
+    {{clip:paste-screenshot|On-device AI on iPhone: a screenshot becomes a task with to-dos}}
+  </div>
+
+  <h2>On the Mac: choose what runs</h2>
+  <p>AI on the Mac is off until you turn it on. The setup window finds what your Mac already has, so most people only click once.</p>
+</section>
+
+<section class="wrap tutorial">
+  <div class="tutorial-grid tutorial-grid--mac">
+    <div class="tutorial-video">{{clip:setup-ai-mac|Set up on-device AI in TodayFlow for Mac}}</div>
+    <div class="tutorial-steps"><h2>Step by step</h2>{{steps}}</div>
+  </div>
+</section>
+
+<section class="wrap prose">
+  <h2>Which option gives you what</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Option on the Mac</th><th>What it powers</th><th>Download</th><th>Where text goes</th></tr></thead>
+    <tbody>
+      <tr><th>Apple Intelligence</th><td>Summaries of dropped emails</td><td>None</td><td>Stays on the Mac</td></tr>
+      <tr><th>A local model server<br><small>Ollama, LM Studio, llama.cpp, vLLM, Jan</small></th><td>Everything: smart capture, break a task into steps, plan my day, ask about tasks, email summaries, fix spelling and grammar</td><td>Whatever model you already run</td><td>Stays on the Mac</td></tr>
+      <tr><th>The tiny model<br><small>Qwen3.5 0.8B through Ollama</small></th><td>The same features, with simpler answers</td><td>533 MB (Ollama adds about 665 MB if you don’t have it)</td><td>Stays on the Mac</td></tr>
+      <tr><th>Your own OpenAI-compatible address</th><td>The same features</td><td>None</td><td>Sent to the service you chose</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Local servers TodayFlow looks for</h3>
+  <p>The setup window checks these ports on your Mac. If your server uses another port, type it in the <b>Port</b> field and click <b>Scan</b>.</p>
+  <div class="table-scroll"><table class="narrow">
+    <thead><tr><th>Software</th><th>Port</th></tr></thead>
+    <tbody>
+      <tr><td>Ollama</td><td>11434</td></tr><tr><td>LM Studio</td><td>1234</td></tr><tr><td>llama.cpp / GPU Buddy</td><td>8080</td></tr>
+      <tr><td>vLLM</td><td>8000</td></tr><tr><td>text-generation-webui</td><td>5000</td></tr><tr><td>Jan</td><td>1337</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Using it day to day</h2>
+  <ul>
+    <li><b>Drop an email</b> from Outlook or Mail on the Today panel. The task gets a short summary of the message.</li>
+    <li>Click the <b>sparkles</b> icon on the Today panel for <b>Ask about tasks…</b> and <b>Plan my day…</b>.</li>
+    <li>In a task window, the <b>wand</b> fixes spelling and grammar in the title, summary and description.</li>
+    <li>In the New Task window, the sparkle next to the title rewrites a rough title into a clear one.</li>
+  </ul>
+
+  <h2>Change it or turn it off</h2>
+  <p>Open <b>Settings ▸ AI</b> to switch provider, model or port, to turn single features off, or to turn AI off entirely. With AI off, every other part of TodayFlow works the same.</p>
+
+  <aside class="more"><h2>Other setups</h2><ul class="link-list">{{other_setups}}</ul></aside>
+</section>

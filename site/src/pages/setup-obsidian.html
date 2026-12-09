@@ -1,0 +1,83 @@
+<section class="wrap page-head">
+  <p class="kicker">Setup guide</p>
+  <h1>Keep your tasks in your Obsidian vault</h1>
+  <p class="lede">TodayFlow for Mac writes your tasks into Obsidian as plain Markdown: one note you can edit, and a linked note for every task, project, person and day. Your vault becomes the record of what you did.</p>
+</section>
+
+<section class="wrap prose">
+  <h2>Who this is for</h2>
+  <p>You already think in Obsidian. You want to tick off tasks from a note, link a task from your meeting notes, and look back at any day and see what got done. You do not want another silo.</p>
+</section>
+
+<section class="wrap tutorial">
+  <div class="tutorial-grid tutorial-grid--mac">
+    <div class="tutorial-video">{{clip:setup-obsidian-mac|Connect TodayFlow for Mac to an Obsidian vault}}</div>
+    <div class="tutorial-steps"><h2>Step by step</h2>{{steps}}</div>
+  </div>
+</section>
+
+<section class="wrap prose">
+  <h2>What appears in your vault</h2>
+<pre><code>Your vault/
+└── TodayFlow/
+    ├── Tasks.md                              the two-way note
+    ├── Tasks/2026-12/Review Q4 roadmap.md    one note per task
+    ├── Projects/Launch Q4.md                 one note per project
+    ├── Contacts/Maria Silva.md               one note per person
+    ├── Daily/2026-12-08.md                   one note per day
+    └── TodayFlow.base                        tables for Obsidian Bases</code></pre>
+
+  <h3>Tasks.md: edit your tasks in Obsidian</h3>
+  <p>This note holds your open tasks, the ones you finished today, and your projects. TodayFlow reads and writes it every few seconds.</p>
+<pre><code>## Overdue
+- [ ] Sign vendor contract #legal 📅 2026-12-07 ⏰ 16:00
+
+## Upcoming
+- [ ] Review Q4 roadmap #Q4 📅 2026-12-08 ⏰ 15:00
+- [ ] Budget draft #Q4 📅 2026-12-08 ⏰ 17:00
+
+## Done today
+- [x] Call supplier 📅 2026-12-08 ⏰ 11:00</code></pre>
+  <p>What you can do in the note:</p>
+  <ul>
+    <li><b>Tick or untick a box</b>: the task is completed or reopened in TodayFlow.</li>
+    <li><b>Edit a title or its #tags</b>: TodayFlow follows.</li>
+    <li><b>Change the date</b> after 📅 or the time after ⏰.</li>
+    <li><b>Add a new checkbox line</b>: it becomes a new task.</li>
+    <li>Deleting a line does <b>not</b> delete the task. Delete tasks in TodayFlow.</li>
+  </ul>
+
+  <h3>A note for every task, project and day</h3>
+  <p>These notes are a read-only record that TodayFlow keeps current. Each task note has its properties, a timeline of what happened to it, the people involved and links to related tasks. A daily note answers “what did I do that day?”:</p>
+<pre><code># Tuesday, 8 Dec 2026
+
+## Completed (1)
+- 11:08 [[Call supplier]]
+
+## Created (2)
+- 09:00 [[Review Q4 roadmap]] — [[Launch Q4]]
+- 10:09 [[Send the Acme proposal]]
+
+## Due but not done (1)
+- 16:00 [[Sign vendor contract]]</code></pre>
+  <p><b>TodayFlow.base</b> opens in Obsidian’s Bases with ready-made views: open, overdue, completed, done late, projects, contacts and days.</p>
+
+  <h2>Obsidian on another Mac</h2>
+  <p>If your vault lives on a different Mac, choose <b>Remote</b> in Settings ▸ Obsidian. In that Obsidian, install the community plugin <b>Local REST API with MCP</b>, set its binding host to <code>0.0.0.0</code>, and copy its API key into TodayFlow. No shared folder is needed.</p>
+  <p>Away from home? If you also run the <a href="/setup/sync-server/">TodayFlow sync server</a>, set <b>Transport</b> to <b>TodayFlow server</b> and the request is relayed through it. The server stores neither your notes nor the key.</p>
+
+  <h2>What about the iPhone?</h2>
+  <p>The iPhone app does not write to a vault itself. With a sync server, a task added on the iPhone reaches your Mac within seconds, and the Mac writes it into the vault.</p>
+
+  <h2>Turn it off</h2>
+  <p>Switch <b>Sync with Obsidian</b> off in Settings ▸ Obsidian. TodayFlow stops reading and writing the vault and leaves your notes where they are. It only ever removes notes it created.</p>
+
+  <h2>If something is not right</h2>
+  <ul>
+    <li><b>The note does not open in Obsidian</b>: check that <b>Vault name</b> matches the name in Obsidian’s vault switcher.</li>
+    <li><b>Changes do not sync</b>: the note must be inside the chosen vault and still contain TodayFlow’s markers.</li>
+    <li><b>A tag looks different</b>: Obsidian tags cannot contain spaces, so a space becomes a hyphen.</li>
+  </ul>
+
+  <aside class="more"><h2>Other setups</h2><ul class="link-list">{{other_setups}}</ul></aside>
+</section>

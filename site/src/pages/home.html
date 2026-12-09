@@ -1,0 +1,171 @@
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1>Anything you copy, drop or share becomes a task for today.</h1>
+      <p class="lede">TodayFlow is a task manager for Mac and iPhone. Paste a screenshot of a chat, drop an email, share a link: it names the task, sets the day and lists the to-dos. Your tasks stay on your devices. No account.</p>
+      <div class="cta-row">
+        <a class="btn btn--primary" href="{{app_store}}">Get it for iPhone<small>Free on the App Store</small></a>
+        <a class="btn" href="{{mac_dmg}}">Download for Mac<small>Free, macOS 14 or later</small></a>
+      </div>
+    </div>
+    <div class="demo" id="demo" aria-label="Interactive demo">
+      <div class="demo-inbox">
+        <p class="demo-hint" id="demo-hint">Try it: click something to drop it on Today.</p>
+        <button class="src src--chat" type="button" data-src="chat">
+          <span class="src-kind">Chat message</span>
+          <span class="src-body">“Before Friday can you send the Q4 deck, book the room and invite Maria?”</span>
+        </button>
+        <button class="src src--mail" type="button" data-src="mail">
+          <span class="src-kind">Email</span>
+          <span class="src-body"><b>Vendor contract, final version</b><br>Please sign and return by Thursday.</span>
+        </button>
+        <button class="src src--link" type="button" data-src="link">
+          <span class="src-kind">SharePoint link</span>
+          <span class="src-body">contoso.sharepoint.com/…/Budget 2027</span>
+        </button>
+      </div>
+      <div class="panel" role="group" aria-label="Today, demo">
+        <div class="panel-head">
+          <span class="panel-title">Today</span>
+          <span class="ring" id="demo-ring" aria-hidden="true"></span>
+          <span class="panel-count" id="demo-count" aria-live="polite">0/2 done</span>
+        </div>
+        <ul class="rows" id="demo-rows">
+          <li class="row" data-p="2"><button class="check" type="button" aria-label="Complete Review Q4 roadmap"></button><span class="pill">P2</span><span class="row-main"><span class="row-title">Review Q4 roadmap</span><span class="row-meta">3:00 PM</span></span></li>
+          <li class="row" data-p="3"><button class="check" type="button" aria-label="Complete Call supplier"></button><span class="pill">P3</span><span class="row-main"><span class="row-title">Call supplier</span><span class="row-meta">4:30 PM</span></span></li>
+        </ul>
+        <p class="panel-done" id="demo-done" hidden>All done for today.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="proof wrap" aria-labelledby="proof-h">
+  <h2 id="proof-h">The real apps, recorded</h2>
+  <div class="proof-grid">
+    <div class="proof-phone">
+      {{clip:paste-screenshot|A chat screenshot becomes a task with to-dos on iPhone}}
+      <p><b>iPhone.</b> Paste a screenshot of a chat. TodayFlow reads it on the phone, names the task and lists the to-dos.</p>
+    </div>
+    <div class="proof-mac">
+      {{clip:mac-tour|TodayFlow for Mac in 30 seconds}}
+      <p><b>Mac.</b> A small panel that sits beside your work: add, complete, open details, trays and the calendar, in 30 seconds.</p>
+    </div>
+  </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <h2 id="how-h">How it works</h2>
+    <ol class="how-steps">
+      <li>
+        <h3>Capture it the way it arrived</h3>
+        <p>On iPhone, paste or share a screenshot, a photo, a link or text. On the Mac, drag an email from Outlook or Mail, a Jira ticket, a Teams message, a file or a SharePoint link onto the panel. Or type it: “Call Maria tomorrow 3pm #Q4”.</p>
+      </li>
+      <li>
+        <h3>TodayFlow reads it for you</h3>
+        <p>It gives the task a title, a day and a time, keeps the original attached, and finds the to-dos inside it. Emails get a short summary. The reading happens on your device.</p>
+      </li>
+      <li>
+        <h3>Work the day down to zero</h3>
+        <p>Today shows what is due, overdue and done. Trays hold the few tasks you have picked up. Reminders warn you before a task is due, and an end-of-day review moves what is left.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section class="devices" aria-labelledby="dev-h">
+<div class="wrap">
+  <h2 id="dev-h">One app for the desk, one for the pocket</h2>
+  <div class="device device--mac">
+    <div class="device-shots">
+      {{img:/img/mac/today-3-trays.png|TodayFlow for Mac: the Today panel with a week strip, trays and tasks|mac-shot}}
+      {{img:/img/mac/calendar.png|TodayFlow for Mac: the Calendar window showing the week|mac-shot mac-shot--back}}
+    </div>
+    <div class="device-copy">
+      <h3>TodayFlow for Mac</h3>
+      <ul class="ticks">
+        <li>A floating Today panel that can dock to the app you are working in.</li>
+        <li>Drop an Outlook or Mail message, a Jira ticket, a file or a link to make a task. Emails are summarized.</li>
+        <li>Global shortcut <kbd>Control</kbd> <kbd>Option</kbd> <kbd>Space</kbd> to capture from anywhere.</li>
+        <li>Working trays, tray workflows, projects, tags and a week or month calendar.</li>
+        <li>Contacts linked to tasks, with groups and import from macOS Contacts.</li>
+        <li>Focus sessions, reminders, due-soon nudges and an end-of-day review.</li>
+        <li>Export to JSON, CSV or Excel. Daily backups of your database.</li>
+      </ul>
+      <p><a class="text-link" href="/tutorials/mac/tour/">Watch the Mac tour</a></p>
+    </div>
+  </div>
+  <div class="device device--phone">
+    <div class="device-copy">
+      <h3>TodayFlow Tasks for iPhone</h3>
+      <ul class="ticks">
+        <li>Paste a screenshot and get a task with a checklist, read on the phone.</li>
+        <li>Share a photo, page or file to TodayFlow from any app.</li>
+        <li>Today, a week strip, and a week or month Calendar.</li>
+        <li>Trays for work in progress, the same ones as on your Mac when you sync.</li>
+        <li>Swipe to complete, move to tomorrow or change priority, with Undo.</li>
+        <li>Search by word or tag across open and finished tasks.</li>
+      </ul>
+      <p><a class="text-link" href="/tutorials/iphone/screenshot-to-task/">Watch screenshot to task</a></p>
+    </div>
+    <div class="device-shots device-shots--phone">
+      {{img:/shots/iphone-today-light.jpg|TodayFlow Tasks for iPhone: the Today screen with a week strip and tasks by priority|phone-shot}}
+      {{img:/shots/iphone-checklist-light.jpg|TodayFlow Tasks for iPhone: a task made from a screenshot, with notes and a checklist|phone-shot phone-shot--back}}
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="setups" id="setups" aria-labelledby="set-h">
+  <div class="wrap">
+    <h2 id="set-h">Three ways to set it up</h2>
+    <p class="section-lede">Start with the app alone. Add Obsidian or your own server when you want them. They combine freely.</p>
+    <ul class="setup-list">{{setups}}</ul>
+  </div>
+</section>
+
+<section class="private" aria-labelledby="priv-h">
+  <div class="wrap private-grid">
+    <div>
+      <h2 id="priv-h">Your tasks are yours</h2>
+      <p class="section-lede">TodayFlow has no account, no analytics, no ads and no tracking. We never see your tasks.</p>
+    </div>
+    <dl class="facts">
+      <div><dt>Where tasks live</dt><dd>In the app on your iPhone or Mac. With sync, also on the server you run.</dd></div>
+      <div><dt>Where screenshots are read</dt><dd>On the device, with Apple’s Vision. They are not uploaded.</dd></div>
+      <div><dt>Where AI runs</dt><dd>Apple Intelligence on the device, or a model on your own Mac. Off unless you turn it on.</dd></div>
+      <div><dt>What we collect</dt><dd>Nothing. <a href="/privacy/">Read the privacy policy.</a></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="learn" aria-labelledby="learn-h">
+<div class="wrap">
+  <h2 id="learn-h">Learn it in a few minutes</h2>
+  <p class="section-lede">Short videos, each with the steps written out.</p>
+  <div class="learn-grid">
+    <div><h3>iPhone</h3><ul class="link-list">{{iphone_tutorials}}</ul></div>
+    <div><h3>Mac</h3><ul class="link-list">{{mac_tutorials}}</ul></div>
+  </div>
+  <p><a class="text-link" href="/tutorials/">All tutorials</a></p>
+</div>
+</section>
+
+<section class="faq" aria-labelledby="faq-h">
+<div class="wrap">
+  <h2 id="faq-h">Questions</h2>
+  <div class="faq-list">{{faq}}</div>
+</div>
+</section>
+
+<section class="download" id="download" aria-labelledby="dl-h">
+  <div class="wrap">
+    <h2 id="dl-h">Finish today with nothing left over</h2>
+    <div class="cta-row">
+      <a class="btn btn--primary" href="{{app_store}}">Get it for iPhone<small>Free on the App Store, iOS 26 or later</small></a>
+      <a class="btn btn--night" href="{{mac_dmg}}">Download for Mac<small>Version {{mac_version}}, macOS 14 or later, notarized by Apple</small></a>
+    </div>
+    <p class="dl-note">On the Mac: open the download and drag TodayFlow to Applications.</p>
+  </div>
+</section>

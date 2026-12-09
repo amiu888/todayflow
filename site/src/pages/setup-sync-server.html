@@ -1,0 +1,80 @@
+<section class="wrap page-head">
+  <p class="kicker">Setup guide</p>
+  <h1>Sync your iPhone and Mac through a server you run</h1>
+  <p class="lede">The TodayFlow sync server is a small program you run at home, on a NAS or any computer with Docker. Your devices pair with it and stay in step. Nobody else holds your tasks.</p>
+</section>
+
+<section class="wrap prose">
+  <h2>Who this is for</h2>
+  <p>You want the task you add on your iPhone to be on your Mac when you sit down, and the other way round, without putting your work in someone else’s cloud. You have a NAS, a home server or a Mac that stays on.</p>
+  <h2>What you need</h2>
+  <ul>
+    <li>A computer that stays on, with <b>Docker</b> (TrueNAS, Synology, Unraid, a Mac mini, a Linux box).</li>
+    <li>TodayFlow for Mac 1.9.26 or later, and TodayFlow Tasks for iPhone.</li>
+    <li>About 15 minutes.</li>
+  </ul>
+</section>
+
+<section class="wrap tutorial">
+  <div class="tutorial-grid tutorial-grid--mac">
+    <div class="tutorial-video">{{clip:setup-sync-mac|Start the TodayFlow sync server and pair a Mac}}</div>
+    <div class="tutorial-steps"><h2>Step by step</h2>{{steps}}</div>
+  </div>
+</section>
+
+<section class="wrap prose">
+  <h2>1. Start the server</h2>
+  <p>Get the <code>Server</code> folder from the <a href="{{github}}/tree/main/Server">TodayFlow repository</a> onto the computer that will be the server. In that folder:</p>
+<pre><code>cp .env.example .env
+# edit .env: set POSTGRES_PASSWORD and TODAYFLOW_ADMIN_PASSWORD
+# (long random strings), and DATA_DIR (where the data should live)
+
+docker compose up -d --build
+curl http://localhost:8787/health      # answers: ok</code></pre>
+  <p>The first start builds the server and takes several minutes. Three things then run: the server (port 8787), its database, and a nightly backup that keeps the newest 14 copies.</p>
+
+  <h2>2. Add yourself as a user</h2>
+<pre><code>docker compose exec server TodayFlowServer adduser alex</code></pre>
+  <p>This prints a <b>pairing code</b>: four groups of six characters. It is shown once. You type it on each of your devices. You can also add users on the admin page at <code>http://&lt;server&gt;:8788</code> (Users ▸ Add user). Each user has their own data.</p>
+
+  <h2>3. Pair the Mac</h2>
+  <p>In TodayFlow on the Mac, open <b>Settings ▸ Sync</b>. Type the server address (for example <code>http://nas.local:8787</code>) and the pairing code, and click <b>Pair</b>. Then switch <b>Sync</b> on. The status shows when it last synced and how many changes are waiting.</p>
+
+  <h2>4. Pair the iPhone</h2>
+  <div class="split">
+    <div>
+      <p>On the iPhone: <b>Today ▸ ⋯ ▸ Settings ▸ Sync</b>. Enter the same address and the same pairing code, tap <b>Pair</b> and switch Sync on.</p>
+      <p>If the phone already has tasks, they are kept and merged with the ones on the server. Trays with the same name are joined.</p>
+      <p><a class="text-link" href="/tutorials/iphone/sync-your-iphone/">Step-by-step for the iPhone</a></p>
+    </div>
+    {{clip:sync-settings|Pair TodayFlow for iPhone with your sync server}}
+  </div>
+
+  <h2>5. Reach it away from home</h2>
+  <p>Inside your home network the address is plain <code>http://</code>. To sync from anywhere, give the server a secure address without opening ports on your router. Two good ways:</p>
+  <ul>
+    <li><b>Tailscale</b>: install it on the server and your devices, then run <code>tailscale serve --bg 8787</code> on the server. You get an address like <code>https://nas.your-tailnet.ts.net</code> with a real certificate.</li>
+    <li><b>Cloudflare Tunnel</b>: point a hostname on your own domain at <code>http://localhost:8787</code>. Files over 100 MB are set aside, since Cloudflare does not carry them.</li>
+  </ul>
+  <p>Changed the address? On each device use <b>Settings ▸ Sync ▸ Change…</b>. You do not have to pair again.</p>
+  <p><b>Keep the admin page (port 8788) on your home network.</b> Do not publish it.</p>
+
+  <h2>What syncs</h2>
+  <p>Tasks, projects, checklists, notes, tags, contacts and their links, reminders, the activity log, trays and tray rules, and attachment files. AI settings and window layout stay on each device. Each device keeps a full copy and works offline; changes are sent when the server is reachable. If the same task was changed in two places, the newer change wins.</p>
+
+  <h2>Security, in plain words</h2>
+  <ul>
+    <li>A pairing code is 96 random bits and is stored only as a hash. A new code replaces the old one; devices that are already paired keep working.</li>
+    <li>Each device gets its own token. On the admin page, <b>Sign out device</b> stops it at once.</li>
+    <li>Ten wrong codes in ten minutes lock pairing for ten minutes.</li>
+    <li>The database is not encrypted on the server’s disk: anyone with admin access to that computer can read it. It is your computer, so that is you.</li>
+  </ul>
+
+  <h2>Backups</h2>
+  <p>The server dumps its database every night into <code>DATA_DIR/backups</code>. Attachment files live in <code>DATA_DIR/blobs</code>; include that folder in your own backups or snapshots. The admin page lists the dumps and has a <b>Back up now</b> button.</p>
+
+  <h2>If sync stops</h2>
+  <p><b>Settings ▸ Sync</b> shows the reason. “Signed out” means the device was signed out on the server: pair again with your code. Your tasks stay on the device either way.</p>
+
+  <aside class="more"><h2>Other setups</h2><ul class="link-list">{{other_setups}}</ul></aside>
+</section>

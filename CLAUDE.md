@@ -84,6 +84,10 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
   `PBT_COUNT`, `PBT_SEED=random`). Found the table backslash and emoji-padding bugs.
 - `scripts/testflight.sh` tests, archives and uploads the iPhone app (Claude runs it).
 - `-seedSample` (Mac and iPhone, `SampleData`) fills an empty database for screenshots.
+- Website (`site/`, not deployed yet): `python3 site/build.py` writes `site/dist` (static; `--serve` previews),
+  `python3 site/tools/check.py` checks links, SEO tags and structured data. Text lives in `site/src/content.py`
+  and `site/src/pages/`; Mac walkthrough videos are built from screenshots by `site/tools/walkthrough.py`
+  (`site/walkthroughs/*.json`); iPhone clips come from `iOS/UITests/TourUITests`. The publisher shown is "Miu Labs"; no personal names on the site.
 
 `./scripts/build-app.sh` wraps the executable in a Developer ID-signed `.app`
 (hardened runtime). `scripts/package-dmg.sh` notarizes and staples the DMG when

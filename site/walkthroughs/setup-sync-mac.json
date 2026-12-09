@@ -1,0 +1,56 @@
+{
+ "steps": [
+  {
+   "text": "$ cp .env.example .env        # set the two passwords\n$ docker compose up -d --build\n$ curl http://localhost:8787/health\nok\n$ docker compose exec server TodayFlowServer adduser alex\nCreated user 'alex'.\nPairing code: xxxxxx-xxxxxx-xxxxxx-xxxxxx",
+   "title": "Terminal, on the computer that will be your server",
+   "caption": "Start the server with Docker, then add a user. It prints that user’s pairing code.",
+   "hold": 6
+  },
+  {
+   "shot": "sync-1-empty.png",
+   "caption": "On the Mac, open Settings, then Sync."
+  },
+  {
+   "shot": "sync-2-address.png",
+   "caption": "Type your server’s address.",
+   "ring": [
+    130,
+    122,
+    440,
+    24
+   ]
+  },
+  {
+   "shot": "sync-3-code.png",
+   "caption": "Type the pairing code and click Pair.",
+   "ring": [
+    530,
+    200,
+    40,
+    20
+   ]
+  },
+  {
+   "shot": "sync-4-paired.png",
+   "caption": "The Mac is paired. Sync stays off until you switch it on.",
+   "ring": [
+    544,
+    241,
+    26,
+    15
+   ]
+  },
+  {
+   "shot": "sync-6-synced.png",
+   "caption": "Switch Sync on. Changes go to your server within seconds.",
+   "ring": [
+    520,
+    326,
+    56,
+    28
+   ]
+  }
+ ],
+ "out": "public/clips/setup-sync-mac.mp4",
+ "shots": "walkthroughs/shots"
+}

@@ -1,0 +1,63 @@
+{
+ "steps": [
+  {
+   "shot": "today-1.png",
+   "caption": "Today lists what is due, what is overdue and what is done."
+  },
+  {
+   "shot": "today-1.png",
+   "caption": "Click + (or press Control-Option-Space anywhere) to add a task.",
+   "ring": [
+    125,
+    42,
+    20,
+    20
+   ]
+  },
+  {
+   "shot": "newtask-1-typed.png",
+   "caption": "Type what needs doing, or drop a file, image or link on the window.",
+   "ring": [
+    274,
+    478,
+    108,
+    28
+   ]
+  },
+  {
+   "shot": "today-4-added.png",
+   "caption": "The task joins today’s list with a priority and a due time."
+  },
+  {
+   "shot": "today-2-done.png",
+   "caption": "Click the circle to complete a task. Undo is one click away.",
+   "ring": [
+    386,
+    628,
+    328,
+    26
+   ]
+  },
+  {
+   "shot": "detail-0.png",
+   "caption": "Double-click a task for its summary, tags, contacts, notes and reminders."
+  },
+  {
+   "shot": "today-3-trays.png",
+   "caption": "Trays hold the tasks you are working on right now. Drag a task onto one.",
+   "ring": [
+    12,
+    230,
+    150,
+    78
+   ]
+  },
+  {
+   "shot": "calendar.png",
+   "caption": "The Calendar window plans the week or the month ahead."
+  }
+ ],
+ "out": "public/clips/mac-tour.mp4",
+ "shots": "walkthroughs/shots",
+ "poster": 0
+}
