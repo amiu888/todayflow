@@ -19,6 +19,11 @@ final class TourUITests: XCTestCase {
         if let tab = ProcessInfo.processInfo.environment["TOUR_TAB"] {
             app.launchArguments += ["-tab", tab]
         }
+        // TEST_RUNNER_TZ=<zone> records the app in a zone where it is morning,
+        // so the sample day is ahead of "now" and nothing shows as overdue.
+        if let zone = ProcessInfo.processInfo.environment["TZ"] {
+            app.launchEnvironment["TZ"] = zone
+        }
         app.launch()
         _ = app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 10)
         pause(1.5)
@@ -162,6 +167,8 @@ final class TourUITests: XCTestCase {
             pause(1.5)
         }
         app.activate()
+        // The shared page is read and named before it shows up: wait for it.
+        _ = app.staticTexts["Q4 launch checklist"].firstMatch.waitForExistence(timeout: 20)
         pause(3.0)
     }
 
@@ -193,8 +200,12 @@ final class TourUITests: XCTestCase {
         app.buttons["New tray"].firstMatch.tap()
         pause(0.8)
         app.typeText("Errands")
-        pause(0.6)
+        // The keyboard comes back after typing and moves the alert: let it settle,
+        // and tap again if the first tap landed while the alert was moving.
+        pause(1.6)
         app.alerts.buttons["Add"].tap()
+        pause(1.0)
+        if app.alerts.buttons["Add"].exists { app.alerts.buttons["Add"].tap() }
         pause(2.0)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Errands tray'")).firstMatch.exists)
     }

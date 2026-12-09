@@ -81,7 +81,11 @@ public final class AppEnvironment {
         let url = databaseURL ?? environmentURL ?? defaultDatabaseURL()
         let queue = try TodayFlowDatabase.make(at: url)
         let settings = GRDBSettingRepository(queue: queue)
-        let keychain = SecurityKeychainStore()
+        // A test copy sets TODAYFLOW_KEYCHAIN_SERVICE so it never reads or
+        // replaces the real app's secrets (sync token, AI key).
+        let keychain = SecurityKeychainStore(
+            service: ProcessInfo.processInfo.environment["TODAYFLOW_KEYCHAIN_SERVICE"] ?? "TodayFlow"
+        )
         return AppEnvironment(
             workItems: GRDBWorkItemRepository(queue: queue),
             links: GRDBLinkRepository(queue: queue),
