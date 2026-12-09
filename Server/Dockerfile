@@ -8,8 +8,8 @@ COPY Tests ./Tests
 RUN swift build -c release --product TodayFlowServer --static-swift-stdlib \
  && cp "$(swift build -c release --show-bin-path)/TodayFlowServer" /TodayFlowServer
 
-# Run
-FROM ubuntu:22.04
+# Run (compose builds this stage: `target: run`)
+FROM ubuntu:22.04 AS run
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 todayflow
 COPY --from=build /TodayFlowServer /usr/local/bin/TodayFlowServer

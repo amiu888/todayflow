@@ -23,7 +23,11 @@ services:
       retries: 20
 
   server:
-    build: .
+    # The Dockerfile ends with an `export` stage that holds only the binary,
+    # so name the stage to run.
+    build:
+      context: .
+      target: run
     image: todayflow-server:latest
     restart: unless-stopped
     depends_on:
