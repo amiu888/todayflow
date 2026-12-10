@@ -9,7 +9,7 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
 - Core (entities, use cases, ports), Persistence (GRDB, outbox, FTS), Recognition
   (eleven recognizers + pipeline), Design, Features, Mac composition root,
   TodayFlowAI (OpenAI-compatible client + four AI features), TodayFlowSync (server sync: `SyncClient`, `SyncRunner`).
-- `swift build` is warning-free; `swift test` passes **1,065 tests**; the XCUITest suite has 22 cases.
+- `swift build` is warning-free; `swift test` passes **1,083 tests**; the XCUITest suite has 22 cases.
 - Daily database backups (keep 7) and JSON/CSV export are implemented (NFR-09).
 - Schema v2 adds an append-only `activity` audit table; GRDB repositories record
   who/when/source-app/location for creates, edits, status, links, drops, reminders.
@@ -80,6 +80,12 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
 - SharePoint/OneDrive for work links (`SharePointReference`, `SharePointRecognizer`) take the folder or
   file name from the link (`id=`, `file=`, path, or the browser's `public.url-name`) and skip the
   page-title fetch (it is a sign-in page). Folders synced by OneDrive already drop as folders.
+- Contacts window (Mac): the sidebar selection is `ContactSidebarItem` (`.all` or a group). Do not put
+  `.badge` on a sidebar row: it made "All Contacts" unselectable. Every in-app drag type must be listed in
+  `Resources/Info.plist` `UTExportedTypeDeclarations` (`com.todayflow.work-item`, `com.todayflow.contact`),
+  or drops are refused; a drop hands the payload back as bytes or a temporary file (`ContactDragPayload.payload(from:)`).
+  Schema v12 adds `contact.job_function` (the "Function" field: editor, detail, search, vCard `ROLE`, CSV
+  `Function`/`Role`, merge, Obsidian note). Messages float over the lists so rows do not move during a drag.
 - Property tests: `Tests/TodayFlowCoreTests/Properties/` (seeded `Gen`, `Property.forAll`;
   `PBT_COUNT`, `PBT_SEED=random`). Found the table backslash and emoji-padding bugs.
 - `scripts/testflight.sh` tests, archives and uploads the iPhone app (Claude runs it).

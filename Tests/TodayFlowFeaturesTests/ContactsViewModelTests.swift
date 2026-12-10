@@ -357,6 +357,35 @@ struct ContactsViewModelDragTests {
             Set(await repository.groupIds(for: jane.id))
                 == [customers, vendors, personal]
         )
+        #expect(model.lastMessage == "Added Jane Doe to Personal.")
+    }
+
+    @Test func draggingAMemberOntoItsGroupAgainSaysSo() async {
+        let (model, repository, _) = make()
+        let (customers, vendors, _, jane) = await seedContactInTwoGroups(repository)
+        await model.load()
+
+        await model.moveContact(
+            ContactDragPayload(contactId: jane.id, sourceGroupId: nil),
+            into: customers
+        )
+
+        #expect(Set(await repository.groupIds(for: jane.id)) == [customers, vendors])
+        #expect(model.lastMessage == "Jane Doe is already in Customers.")
+    }
+
+    @Test func droppingAContactBackOnItsOwnGroupChangesNothing() async {
+        let (model, repository, _) = make()
+        let (customers, vendors, _, jane) = await seedContactInTwoGroups(repository)
+        await model.load()
+
+        await model.moveContact(
+            ContactDragPayload(contactId: jane.id, sourceGroupId: customers),
+            into: customers
+        )
+
+        #expect(Set(await repository.groupIds(for: jane.id)) == [customers, vendors])
+        #expect(model.lastMessage == nil)
     }
 
     @Test func droppingOnNoGroupRemovesSourceMembership() async {
@@ -417,5 +446,121 @@ struct ContactsViewModelGroupCountTests {
         #expect(model.contactCount(in: customers) == 3)
         #expect(model.contactCount(in: vip) == 2)
         #expect(Set(model.groups(for: bob).map(\.id)) == [customers.id, vip.id])
+    }
+}
+
+@Suite("ContactsViewModel sidebar and function")
+@MainActor
+struct ContactsViewModelSidebarTests {
+    private func make() -> (ContactsViewModel, InMemoryContactRepository, InMemoryWorkItemRepository) {
+        let contacts = InMemoryContactRepository()
+        let workItems = InMemoryWorkItemRepository()
+        let model = ContactsViewModel(
+            repository: contacts,
+            workItems: workItems,
+            clock: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        return (model, contacts, workItems)
+    }
+
+    // The sidebar's "All Contacts" row must be a real, selectable value.
+    // With an optional group id as the selection, picking it did nothing and
+    // the user stayed stuck in an empty group.
+    @Test func allContactsCanBeSelectedAgainAfterAGroup() async {
+        let (model, _, _) = make()
+        await model.save(Contact(firstName: "Jane"), groupIds: [])
+        await model.addGroup(name: "Customers")
+        let group = try! #require(model.groups.first)
+
+        #expect(model.sidebarSelection == .all)
+        model.sidebarSelection = .group(group.id)
+        #expect(model.selectedGroupID == group.id)
+        #expect(model.filteredContacts.isEmpty)
+
+        model.sidebarSelection = .all
+        #expect(model.selectedGroupID == nil)
+        #expect(model.filteredContacts.map(\.firstName) == ["Jane"])
+    }
+
+    @Test func theDetailFollowsTheSelectedGroup() async {
+        let (model, _, _) = make()
+        await model.addGroup(name: "Customers")
+        await model.addGroup(name: "Vendors")
+        let customers = try! #require(model.groups.first { $0.name == "Customers" })
+        let vendors = try! #require(model.groups.first { $0.name == "Vendors" })
+        await model.save(Contact(firstName: "Jane"), groupIds: [customers.id])
+        await model.save(Contact(firstName: "Bob"), groupIds: [])
+        let jane = try! #require(model.contacts.first { $0.firstName == "Jane" })
+        let bob = try! #require(model.contacts.first { $0.firstName == "Bob" })
+        await model.selectContact(bob.id)
+
+        model.sidebarSelection = .group(customers.id)
+        #expect(model.selectedContactID == jane.id)
+
+        model.sidebarSelection = .group(vendors.id)
+        #expect(model.selectedContactID == nil)
+
+        model.sidebarSelection = .all
+        #expect(model.selectedContactID != nil)
+    }
+
+    @Test func emptyListSaysWhy() async {
+        let (model, _, _) = make()
+        await model.load()
+        #expect(model.emptyListReason == .noContacts)
+
+        await model.save(Contact(firstName: "Jane"), groupIds: [])
+        #expect(model.emptyListReason == nil)
+
+        await model.addGroup(name: "Customers")
+        let group = try! #require(model.groups.first)
+        model.sidebarSelection = .group(group.id)
+        #expect(model.emptyListReason == .emptyGroup("Customers"))
+
+        model.sidebarSelection = .all
+        model.searchText = "zzz"
+        #expect(model.emptyListReason == .noSearchResults("zzz"))
+    }
+
+    // A group deleted on another device (sync) must not leave the list
+    // filtered by a group that no longer exists.
+    @Test func aSelectedGroupThatIsGoneFallsBackToAllContacts() async {
+        let (model, repository, _) = make()
+        await model.save(Contact(firstName: "Jane"), groupIds: [])
+        await model.addGroup(name: "Customers")
+        let group = try! #require(model.groups.first)
+        model.sidebarSelection = .group(group.id)
+
+        try? await repository.deleteGroup(group.id)
+        await model.load()
+
+        #expect(model.sidebarSelection == .all)
+        #expect(model.filteredContacts.map(\.firstName) == ["Jane"])
+    }
+
+    @Test func draggingFromAllContactsAddsToTheGroupAndKeepsOtherGroups() async {
+        let (model, _, _) = make()
+        await model.addGroup(name: "Customers")
+        await model.addGroup(name: "VIP")
+        let customers = try! #require(model.groups.first { $0.name == "Customers" })
+        let vip = try! #require(model.groups.first { $0.name == "VIP" })
+        await model.save(Contact(firstName: "Jane"), groupIds: [customers.id])
+        let jane = try! #require(model.contacts.first)
+
+        await model.moveContact(
+            ContactDragPayload(contactId: jane.id, sourceGroupId: model.sourceGroupId(for: jane)),
+            into: vip.id
+        )
+
+        #expect(Set(model.groups(for: jane).map(\.id)) == [customers.id, vip.id])
+        #expect(model.contactCount(in: vip) == 1)
+    }
+
+    @Test func savingKeepsTheFunction() async {
+        let (model, _, _) = make()
+        await model.save(Contact(firstName: "Ben", jobFunction: "Approver"), groupIds: [])
+        #expect(model.contacts.first?.jobFunction == "Approver")
+        model.searchText = "approver"
+        #expect(model.filteredContacts.count == 1)
     }
 }

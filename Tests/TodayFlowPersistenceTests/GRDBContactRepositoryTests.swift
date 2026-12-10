@@ -12,6 +12,7 @@ struct GRDBContactRepositoryTests {
             lastName: "Smith",
             company: "Acme",
             jobTitle: "Buyer",
+            jobFunction: "Approves purchase orders",
             emails: ["jane@acme.com", "jane@example.com"],
             phones: ["+1 555 0100"],
             notes: "Met at expo",

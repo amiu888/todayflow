@@ -53,8 +53,18 @@ public enum TodayFlowMigrations {
         migrator.registerMigration("v11") { db in
             try db.execute(sql: schemaV11)
         }
+        migrator.registerMigration("v12") { db in
+            try db.execute(sql: schemaV12)
+        }
         return migrator
     }
+
+    /// v12 adds the contact's function: what the person does for you. It
+    /// syncs like every other contact column; a device on an older version
+    /// leaves it untouched.
+    static let schemaV12 = """
+        ALTER TABLE contact ADD COLUMN job_function TEXT NOT NULL DEFAULT '';
+        """
 
     /// v8 adds the recurrence preset for repeating tasks.
     static let schemaV8 = """

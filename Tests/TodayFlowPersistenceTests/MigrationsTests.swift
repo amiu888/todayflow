@@ -32,6 +32,12 @@ struct MigrationsTests {
         }
         #expect(workItemColumns.contains("recurrence"))
 
+        // v12: the contact's function.
+        let contactColumns = try queue.read { db in
+            try db.columns(in: "contact").map(\.name)
+        }
+        #expect(contactColumns.contains("job_function"))
+
         let triggers = try queue.read { db in
             try Row.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'trigger'")
                 .map { $0["name"] as String }

@@ -12,6 +12,7 @@ struct ContactRecord {
             lastName: row["last_name"] as String,
             company: row["company"] as String,
             jobTitle: row["job_title"] as String,
+            jobFunction: row["job_function"] as String,
             emails: Json.array(from: row["emails_json"] as String),
             phones: Json.array(from: row["phones_json"] as String),
             notes: row["notes"] as String,

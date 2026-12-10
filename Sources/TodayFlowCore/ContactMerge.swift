@@ -69,7 +69,7 @@ public struct ContactMergeDraft: Hashable, Sendable {
     public enum Side: Hashable, Sendable { case existing, dropped }
 
     public enum Field: String, CaseIterable, Hashable, Sendable, Identifiable {
-        case firstName, lastName, company, jobTitle, notes
+        case firstName, lastName, company, jobTitle, jobFunction, notes
         public var id: String { rawValue }
         public var label: String {
             switch self {
@@ -77,6 +77,7 @@ public struct ContactMergeDraft: Hashable, Sendable {
             case .lastName: return "Last name"
             case .company: return "Company"
             case .jobTitle: return "Job title"
+            case .jobFunction: return "Function"
             case .notes: return "Notes"
             }
         }
@@ -115,6 +116,7 @@ public struct ContactMergeDraft: Hashable, Sendable {
         case .lastName: return contact.lastName
         case .company: return contact.company
         case .jobTitle: return contact.jobTitle
+        case .jobFunction: return contact.jobFunction
         case .notes: return contact.notes
         }
     }
@@ -149,6 +151,7 @@ public struct ContactMergeDraft: Hashable, Sendable {
             case .lastName: result.lastName = value
             case .company: result.company = value
             case .jobTitle: result.jobTitle = value
+            case .jobFunction: result.jobFunction = value
             case .notes: result.notes = value
             }
         }
@@ -166,6 +169,7 @@ public struct ContactMergeDraft: Hashable, Sendable {
         result.lastName = dropped.lastName
         result.company = dropped.company
         result.jobTitle = dropped.jobTitle
+        result.jobFunction = dropped.jobFunction
         result.notes = dropped.notes
         result.emails = dropped.emails
         result.phones = dropped.phones

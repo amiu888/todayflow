@@ -2,6 +2,9 @@ import Foundation
 import UniformTypeIdentifiers
 import TodayFlowCore
 
+/// The drag type for a contact row. It must also be listed under
+/// `UTExportedTypeDeclarations` in `Resources/Info.plist`: without that
+/// declaration a drag starts, but no drop target in the app accepts it.
 public extension UTType {
     static let todayFlowContact = UTType(exportedAs: "com.todayflow.contact")
 }
@@ -18,15 +21,51 @@ public struct ContactDragPayload: Sendable, Hashable {
         self.sourceGroupId = sourceGroupId
     }
 
+    private var encoded: String {
+        sourceGroupId.map { "\(contactId.uuid.uuidString)|\($0.uuid.uuidString)" }
+            ?? contactId.uuid.uuidString
+    }
+
+    /// The drag source. The payload is plain UTF-8 bytes, so it reads back
+    /// the same after the trip through the drag pasteboard.
     @MainActor
     public func itemProvider() -> NSItemProvider {
-        let value = sourceGroupId == nil
-            ? contactId.uuid.uuidString
-            : "\(contactId.uuid.uuidString)|\(sourceGroupId!.uuid.uuidString)"
-        return NSItemProvider(
-            item: value as NSString,
-            typeIdentifier: UTType.todayFlowContact.identifier
-        )
+        let value = encoded
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(
+            forTypeIdentifier: UTType.todayFlowContact.identifier,
+            visibility: .all
+        ) { completion in
+            completion(Data(value.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+
+    /// Reads a payload from anything a drop can hand back: the bytes written
+    /// by `itemProvider()`, a temporary file holding them, a string, or the
+    /// archived string older builds put on the pasteboard.
+    public static func payload(from item: Any?) -> ContactDragPayload? {
+        if let string = item as? String {
+            return decode(string)
+        }
+        if let url = item as? URL, url.isFileURL {
+            return payload(from: try? Data(contentsOf: url))
+        }
+        if let data = item as? Data {
+            if let string = String(data: data, encoding: .utf8),
+               let payload = decode(string)
+            {
+                return payload
+            }
+            if let string = try? NSKeyedUnarchiver.unarchivedObject(
+                ofClass: NSString.self,
+                from: data
+            ) {
+                return decode(string as String)
+            }
+        }
+        return nil
     }
 
     public static func decode(_ value: String) -> ContactDragPayload? {
@@ -47,21 +86,22 @@ public struct ContactDragPayload: Sendable, Hashable {
             guard provider.hasItemConformingToTypeIdentifier(
                 UTType.todayFlowContact.identifier
             ) else { continue }
-            let string: String? = await withCheckedContinuation { continuation in
-                provider.loadItem(
-                    forTypeIdentifier: UTType.todayFlowContact.identifier,
-                    options: nil
-                ) { item, _ in
-                    if let value = item as? String {
-                        continuation.resume(returning: value)
-                    } else if let value = item as? NSString {
-                        continuation.resume(returning: value as String)
-                    } else {
-                        continuation.resume(returning: nil)
+            let type = UTType.todayFlowContact.identifier
+            // Bytes first: after a real drag the system may hand `loadItem`
+            // a temporary file instead of the value.
+            var payload: ContactDragPayload? = await withCheckedContinuation { continuation in
+                _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+                    continuation.resume(returning: Self.payload(from: data))
+                }
+            }
+            if payload == nil {
+                payload = await withCheckedContinuation { continuation in
+                    provider.loadItem(forTypeIdentifier: type, options: nil) { item, _ in
+                        continuation.resume(returning: Self.payload(from: item))
                     }
                 }
             }
-            if let string, let payload = decode(string) {
+            if let payload {
                 payloads.append(payload)
             }
         }

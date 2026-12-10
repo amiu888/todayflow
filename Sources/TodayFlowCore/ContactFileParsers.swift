@@ -49,6 +49,7 @@ public enum VCardParser {
         var fullName = ""
         var company = ""
         var jobTitle = ""
+        var jobFunction = ""
         var emails: [String] = []
         var phones: [String] = []
         var notes = ""
@@ -78,6 +79,9 @@ public enum VCardParser {
                 company = decoded.components(separatedBy: ";").first ?? decoded
             case "TITLE":
                 jobTitle = decoded
+            case "ROLE":
+                // vCard: TITLE is the position, ROLE is what the person does.
+                jobFunction = decoded
             case "EMAIL":
                 let email = decoded.replacingOccurrences(of: "mailto:", with: "")
                 if !email.isEmpty { emails.append(email) }
@@ -109,6 +113,7 @@ public enum VCardParser {
             lastName: lastName,
             company: company,
             jobTitle: jobTitle,
+            jobFunction: jobFunction,
             emails: emails,
             phones: phones,
             notes: notes,
@@ -213,6 +218,7 @@ public enum CSVContactParser {
         let fullNameIndex = index("name", "full name", "display name")
         let companyIndex = index("company", "organization", "organisation")
         let titleIndex = index("job title", "title", "position")
+        let functionIndex = index("function", "job function", "role")
         let notesIndex = index("notes", "note")
         let groupsIndex = index("categories", "groups", "group")
         let externalIndex = index("id", "contact id")
@@ -247,6 +253,7 @@ public enum CSVContactParser {
                 lastName: lastName,
                 company: value(companyIndex),
                 jobTitle: value(titleIndex),
+                jobFunction: value(functionIndex),
                 emails: emails,
                 phones: phones,
                 notes: value(notesIndex),

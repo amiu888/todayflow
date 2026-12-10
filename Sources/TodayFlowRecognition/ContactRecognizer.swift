@@ -49,6 +49,7 @@ public struct ContactRecognizer: ObjectRecognizer {
         let details = [
             contact.company,
             contact.jobTitle,
+            contact.jobFunction,
             contact.emails.joined(separator: ", "),
             contact.phones.joined(separator: ", "),
             contact.notes,

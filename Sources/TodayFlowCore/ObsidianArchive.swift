@@ -509,6 +509,7 @@ private struct Renderer {
         yaml.raw("kind", "contact")
         if !contact.company.isEmpty { yaml.string("company", contact.company) }
         if !contact.jobTitle.isEmpty { yaml.string("job_title", contact.jobTitle) }
+        if !contact.jobFunction.isEmpty { yaml.string("function", contact.jobFunction) }
         yaml.list("emails", contact.emails)
         yaml.list("phones", contact.phones)
         yaml.list("groups", groups)
@@ -519,6 +520,7 @@ private struct Renderer {
         var body: [String] = [yaml.text, "", "# \(contact.displayName)", ""]
         var facts: [String] = []
         if !contact.jobTitle.isEmpty { facts.append(contact.jobTitle) }
+        if !contact.jobFunction.isEmpty { facts.append(contact.jobFunction) }
         if !contact.company.isEmpty { facts.append(contact.company) }
         facts.append(contentsOf: contact.emails)
         facts.append(contentsOf: contact.phones)

@@ -18,7 +18,7 @@ public struct ContactImportFilter: Hashable, Sendable {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !trimmed.isEmpty else { return true }
         let haystack = (
-            [record.firstName, record.lastName, record.company, record.jobTitle, record.notes]
+            [record.firstName, record.lastName, record.company, record.jobTitle, record.jobFunction, record.notes]
                 + record.emails + record.phones + record.groupNames
         ).joined(separator: " ").lowercased()
         return haystack.contains(trimmed)
@@ -166,6 +166,7 @@ public enum ContactMerger {
             if result.lastName.isEmpty { result.lastName = other.lastName }
             if result.company.isEmpty { result.company = other.company }
             if result.jobTitle.isEmpty { result.jobTitle = other.jobTitle }
+            if result.jobFunction.isEmpty { result.jobFunction = other.jobFunction }
             if result.externalId == nil { result.externalId = other.externalId }
             if result.source == "manual" { result.source = other.source }
 
@@ -272,6 +273,7 @@ public extension ImportedContact {
             lastName: lastName.trimmingCharacters(in: .whitespacesAndNewlines),
             company: company.trimmingCharacters(in: .whitespacesAndNewlines),
             jobTitle: jobTitle.trimmingCharacters(in: .whitespacesAndNewlines),
+            jobFunction: jobFunction.trimmingCharacters(in: .whitespacesAndNewlines),
             emails: Array(Set(emails.map {
                 $0.trimmingCharacters(in: .whitespacesAndNewlines)
             }.filter { !$0.isEmpty })).sorted(),

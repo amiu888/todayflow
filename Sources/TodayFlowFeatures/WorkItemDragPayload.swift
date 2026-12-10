@@ -7,9 +7,9 @@ import AppKit
 
 /// The app's exported UTType for dragging a work item between lists.
 ///
-/// `UTType(exportedAs:)` works for in-app drag & drop without an Info.plist
-/// declaration; adding `UTExportedTypeDeclarations` to the app target's
-/// Info.plist is a 6.6 refinement (the package currently has no resources).
+/// The type is declared under `UTExportedTypeDeclarations` in
+/// `Resources/Info.plist`. Keep it there: a drag type that is not declared
+/// starts a drag that no drop target accepts (seen with the contact type).
 public extension UTType {
     static let todayFlowWorkItem = UTType(exportedAs: "com.todayflow.work-item")
 }

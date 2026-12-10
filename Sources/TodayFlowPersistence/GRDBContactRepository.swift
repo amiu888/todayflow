@@ -54,15 +54,16 @@ public struct GRDBContactRepository: ContactRepository {
         try db.execute(
             sql: """
                 INSERT INTO contact (
-                  id, first_name, last_name, company, job_title,
+                  id, first_name, last_name, company, job_title, job_function,
                   emails_json, phones_json, notes, source, external_id,
                   created_at, updated_at, deleted_at, version, device_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                   first_name = excluded.first_name,
                   last_name = excluded.last_name,
                   company = excluded.company,
                   job_title = excluded.job_title,
+                  job_function = excluded.job_function,
                   emails_json = excluded.emails_json,
                   phones_json = excluded.phones_json,
                   notes = excluded.notes,
@@ -79,6 +80,7 @@ public struct GRDBContactRepository: ContactRepository {
                 contact.lastName,
                 contact.company,
                 contact.jobTitle,
+                contact.jobFunction,
                 Json.arrayString(contact.emails),
                 Json.arrayString(contact.phones),
                 contact.notes,

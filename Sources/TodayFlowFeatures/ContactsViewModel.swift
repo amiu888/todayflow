@@ -4,6 +4,22 @@ import TodayFlowDesign
 import TodayFlowCore
 import TodayFlowRecognition
 
+/// A row the Contacts sidebar can select. "All Contacts" is a value of its
+/// own: with an optional group id as the selection, the row had nothing to
+/// select, so clicking it after a group did nothing.
+public enum ContactSidebarItem: Hashable, Sendable {
+    case all
+    case group(UUIDv7)
+}
+
+/// Why the contact list has no rows, so the list can say what to do next.
+public enum ContactEmptyListReason: Equatable, Sendable {
+    case noContacts
+    case noSearchResults(String)
+    /// The selected group (by name) has no contacts yet.
+    case emptyGroup(String)
+}
+
 /// State and actions for the contacts window: groups, search, duplicates,
 /// imports, and task associations.
 @MainActor
@@ -62,6 +78,43 @@ public final class ContactsViewModel {
         self.onOpenTask = onOpenTask
     }
 
+    /// The sidebar selection, backed by `selectedGroupID`.
+    public var sidebarSelection: ContactSidebarItem {
+        get { selectedGroupID.map(ContactSidebarItem.group) ?? .all }
+        set {
+            switch newValue {
+            case .all: selectedGroupID = nil
+            case .group(let id): selectedGroupID = id
+            }
+            showAVisibleContact()
+        }
+    }
+
+    /// Keeps the detail pane on a contact that is in the list: after a
+    /// change of group it showed someone who was not in that group.
+    private func showAVisibleContact() {
+        let visible = filteredContacts
+        if let selectedContactID, visible.contains(where: { $0.id == selectedContactID }) {
+            return
+        }
+        selectedContactID = visible.first?.id
+    }
+
+    public var selectedGroup: ContactGroup? {
+        guard let selectedGroupID else { return nil }
+        return groups.first { $0.id == selectedGroupID }
+    }
+
+    /// `nil` while the list has rows.
+    public var emptyListReason: ContactEmptyListReason? {
+        if contacts.isEmpty { return .noContacts }
+        guard filteredContacts.isEmpty else { return nil }
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !query.isEmpty { return .noSearchResults(query) }
+        if let selectedGroup { return .emptyGroup(selectedGroup.name) }
+        return .noContacts
+    }
+
     public var selectedContact: Contact? {
         guard let selectedContactID else { return nil }
         return contacts.first { $0.id == selectedContactID }
@@ -118,15 +171,22 @@ public final class ContactsViewModel {
         defer { isWorking = false }
         contacts = await repository.contacts()
         groups = await repository.groups()
+        // A group deleted here or on another device must not keep filtering
+        // the list down to nothing.
+        if let selectedGroupID, !groups.contains(where: { $0.id == selectedGroupID }) {
+            self.selectedGroupID = nil
+        }
         // One query for every group membership instead of one per contact.
         contactGroupIds = await repository.groupMemberships()
             .mapValues { Set($0) }
         rebuildDerivedLookups()
         duplicates = ContactDeduplicator.duplicateGroups(in: contacts)
-        if let selectedContactID, !contacts.contains(where: { $0.id == selectedContactID }) {
-            self.selectedContactID = contacts.first?.id
-        } else if selectedContactID == nil {
-            selectedContactID = contacts.first?.id
+        // Nothing selected, or the selected contact is gone: show the first
+        // one in the list (of the selected group, when there is one).
+        if selectedContactID == nil
+            || !contacts.contains(where: { $0.id == selectedContactID })
+        {
+            selectedContactID = filteredContacts.first?.id
         }
         if let selectedContactID {
             await loadTasks(for: selectedContactID)
@@ -323,8 +383,16 @@ public final class ContactsViewModel {
     public func moveContact(_ payload: ContactDragPayload, into groupId: UUIDv7?) async {
         guard let contact = contacts.first(where: { $0.id == payload.contactId })
         else { return }
+        // Dropped back on the group it came from: nothing to do.
+        if let groupId, payload.sourceGroupId == groupId { return }
         var groupIds = Set(await repository.groupIds(for: contact.id))
-        if let source = payload.sourceGroupId, source != groupId {
+        let group = groupId.flatMap { id in groups.first { $0.id == id } }
+        let wasMember = groupId.map(groupIds.contains) ?? false
+        if payload.sourceGroupId == nil, wasMember, let group {
+            flash("\(contact.displayName) is already in \(group.name).")
+            return
+        }
+        if let source = payload.sourceGroupId {
             groupIds.remove(source)
         }
         if let groupId {
@@ -335,8 +403,10 @@ public final class ContactsViewModel {
         do {
             try await repository.setGroups(Array(groupIds), for: contact.id)
             await load()
-            if let groupId, let group = groups.first(where: { $0.id == groupId }) {
-                flash("Moved \(contact.displayName) to \(group.name).")
+            if let group {
+                // From All Contacts the other groups are kept, so it is an add.
+                let verb = payload.sourceGroupId == nil ? "Added" : "Moved"
+                flash("\(verb) \(contact.displayName) to \(group.name).")
             } else {
                 flash("Removed \(contact.displayName) from the group.")
             }

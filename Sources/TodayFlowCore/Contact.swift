@@ -9,6 +9,9 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     public var lastName: String
     public var company: String
     public var jobTitle: String
+    /// What the person does for you ("DBA", "approves purchase orders"),
+    /// which is often not what their job title says.
+    public var jobFunction: String
     public var emails: [String]
     public var phones: [String]
     public var notes: String
@@ -28,6 +31,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         lastName: String = "",
         company: String = "",
         jobTitle: String = "",
+        jobFunction: String = "",
         emails: [String] = [],
         phones: [String] = [],
         notes: String = "",
@@ -44,6 +48,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         self.lastName = lastName
         self.company = company
         self.jobTitle = jobTitle
+        self.jobFunction = jobFunction
         self.emails = emails
         self.phones = phones
         self.notes = notes
@@ -76,7 +81,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     }
 
     public var searchText: String {
-        ([firstName, lastName, company, jobTitle, notes]
+        ([firstName, lastName, company, jobTitle, jobFunction, notes]
             + emails + phones)
             .joined(separator: " ")
             .lowercased()
@@ -133,6 +138,7 @@ public struct ImportedContact: Hashable, Sendable, Codable {
     public var lastName: String
     public var company: String
     public var jobTitle: String
+    public var jobFunction: String
     public var emails: [String]
     public var phones: [String]
     public var notes: String
@@ -145,6 +151,7 @@ public struct ImportedContact: Hashable, Sendable, Codable {
         lastName: String = "",
         company: String = "",
         jobTitle: String = "",
+        jobFunction: String = "",
         emails: [String] = [],
         phones: [String] = [],
         notes: String = "",
@@ -156,6 +163,7 @@ public struct ImportedContact: Hashable, Sendable, Codable {
         self.lastName = lastName
         self.company = company
         self.jobTitle = jobTitle
+        self.jobFunction = jobFunction
         self.emails = emails
         self.phones = phones
         self.notes = notes

@@ -48,9 +48,6 @@ public struct ContactsView: View {
     public var body: some View {
         VStack(spacing: 0) {
             header
-            if let message = model.lastMessage {
-                messageBanner(message)
-            }
             Divider()
             NavigationSplitView {
                 sidebar
@@ -58,6 +55,13 @@ public struct ContactsView: View {
                 contactList
             } detail: {
                 detail
+            }
+            // Shown over the lists, not above them: a bar that pushed the
+            // rows down moved the drop targets in the middle of a drag.
+            .overlay(alignment: .bottom) {
+                if let message = model.lastMessage {
+                    messageBanner(message)
+                }
             }
         }
         .frame(minWidth: 580, minHeight: 420)
@@ -235,25 +239,46 @@ public struct ContactsView: View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(DesignTokens.Palette.accent)
+                .accessibilityHidden(true)
             Text(message)
                 .font(.callout)
                 .lineLimit(2)
-            Spacer()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(DesignTokens.Palette.accent.opacity(0.10))
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(DesignTokens.Palette.accent.opacity(0.35)))
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 14)
+        // Never in the way of a click or a drop.
+        .allowsHitTesting(false)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
         .accessibilityIdentifier("contacts-message")
     }
 
     @MainActor
     private var sidebar: some View {
-        List(selection: $model.selectedGroupID) {
-            Label("All Contacts", systemImage: "person.2")
-                .tag(UUIDv7?.none)
-                .badge(model.contacts.count)
+        // "All Contacts" is its own selectable value; a click on empty space
+        // (a nil selection) keeps the current row.
+        List(selection: Binding<ContactSidebarItem?>(
+            get: { model.sidebarSelection },
+            set: { if let item = $0 { model.sidebarSelection = item } }
+        )) {
+            // The count is plain text, not `.badge`: with a badge this row
+            // could not be selected, so there was no way back from a group.
+            Label {
+                HStack {
+                    Text("All Contacts")
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(model.contacts.count)")
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                sidebarIcon("person.2")
+            }
+                .tag(ContactSidebarItem.all)
                 .listRowBackground(
                     allContactsTargeted
                         ? DesignTokens.Palette.accent.opacity(0.18)
@@ -272,7 +297,11 @@ public struct ContactsView: View {
                 showingDuplicates = true
             } label: {
                 HStack {
-                    Label("Duplicates", systemImage: "person.2.badge.key")
+                    Label {
+                        Text("Duplicates")
+                    } icon: {
+                        sidebarIcon("person.2.badge.key")
+                    }
                     Spacer()
                     if !model.duplicates.isEmpty {
                         Text("\(model.duplicates.count)")
@@ -306,6 +335,13 @@ public struct ContactsView: View {
         .navigationSplitViewColumnWidth(min: 150, ideal: 200, max: 260)
     }
 
+    /// Wide symbols (two people) otherwise run into the row's text.
+    private func sidebarIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .imageScale(.small)
+            .frame(width: 18)
+    }
+
     @MainActor
     @ViewBuilder
     private func groupRow(_ group: ContactGroup, isChild: Bool) -> some View {
@@ -322,7 +358,7 @@ public struct ContactsView: View {
                 .foregroundStyle(Color(hex: group.colorHex))
         }
         .padding(.leading, isChild ? 16 : 0)
-        .tag(UUIDv7?.some(group.id))
+        .tag(ContactSidebarItem.group(group.id))
         .listRowBackground(
             dropTargetGroupID == group.id
                 ? DesignTokens.Palette.accent.opacity(0.18)
@@ -370,17 +406,31 @@ public struct ContactsView: View {
     @MainActor
     private var contactList: some View {
         List(selection: $model.selectedContactID) {
-            if model.contacts.isEmpty {
+            switch model.emptyListReason {
+            case .noContacts:
                 ContentUnavailableView(
                     "No contacts yet",
                     systemImage: "person.crop.circle.badge.plus",
                     description: Text("Create a contact or drag cards here from Contacts or your address book.")
                 )
-            } else if model.filteredContacts.isEmpty {
-                ContentUnavailableView.search(text: model.searchText)
-            } else {
+            case .noSearchResults(let query):
+                ContentUnavailableView.search(text: query)
+            case .emptyGroup(let name):
+                ContentUnavailableView {
+                    Label("No contacts in \(name)", systemImage: "folder")
+                } description: {
+                    Text("Open All Contacts and drag people onto this group, or drop a contact card here.")
+                } actions: {
+                    Button("Show All Contacts") {
+                        model.sidebarSelection = .all
+                    }
+                    .accessibilityIdentifier("contacts-show-all")
+                }
+            case nil:
                 ForEach(model.filteredContacts) { contact in
                     ContactRow(contact: contact, groups: model.groups(for: contact))
+                        // The whole row starts a drag, not only its text.
+                        .contentShape(Rectangle())
                         .tag(contact.id)
                         .onDrag {
                             ContactDragPayload(
@@ -389,7 +439,7 @@ public struct ContactsView: View {
                             )
                             .itemProvider()
                         }
-                        .help("Drag to a group, or to another app")
+                        .help("Drag onto a group to add this contact to it")
                 }
             }
         }
@@ -537,6 +587,17 @@ private struct ContactDetailPane: View {
                             }
                         }
                     }
+                }
+
+                if !contact.jobFunction.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        sectionTitle("Function")
+                        Text(contact.jobFunction)
+                            .font(.callout)
+                            .textSelection(.enabled)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("contact-detail-function")
                 }
 
                 if !contact.emails.isEmpty {
@@ -696,6 +757,8 @@ private struct ContactEditorView: View {
                         .accessibilityIdentifier("contact-company")
                     TextField("Job title", text: $draft.jobTitle)
                         .accessibilityIdentifier("contact-job-title")
+                    TextField("Function", text: $draft.jobFunction, prompt: Text("What they do for you"))
+                        .accessibilityIdentifier("contact-function")
                 }
                 Section("Email") {
                     TextEditor(text: $emailText)

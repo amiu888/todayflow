@@ -36,9 +36,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.9.41</string>
+	<string>1.9.42</string>
 	<key>CFBundleVersion</key>
-	<string>73</string>
+	<string>74</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
@@ -64,6 +64,16 @@
 			<string>TodayFlow work item</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.todayflow.work-item</string>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>TodayFlow contact</string>
+			<key>UTTypeIdentifier</key>
+			<string>com.todayflow.contact</string>
 		</dict>
 	</array>
 </dict>
