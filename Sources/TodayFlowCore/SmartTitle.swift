@@ -126,7 +126,29 @@ public enum SmartTitle {
                 text = String(text[restRange])
             }
         }
-        return withReference(text, reference(for: objects))
+        return fitted(withReference(text, reference(for: objects)))
+    }
+
+    /// The longest title a drop or the AI may suggest.
+    public static let maxInferredLength = 120
+
+    /// One line, at most `limit` characters. A longer title is cut at the
+    /// last space that fits and ends in "…", so a long file name, link or
+    /// page title can never make a title `CreateTask` refuses.
+    public static func fitted(_ title: String, limit: Int = maxInferredLength) -> String {
+        let oneLine = title
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        guard oneLine.count > limit, limit > 1 else { return oneLine }
+        let cut = oneLine.prefix(limit - 1)
+        // A space in the last third only: a long link has none worth using.
+        if let space = cut.range(of: " ", options: .backwards),
+           cut.distance(from: cut.startIndex, to: space.lowerBound) >= limit * 2 / 3 {
+            return String(cut[..<space.lowerBound]) + "…"
+        }
+        return String(cut) + "…"
     }
 
     /// The title a drop gets without AI.
@@ -136,7 +158,7 @@ public enum SmartTitle {
             .first(where: { !$0.isEmpty }) ?? objects.first?.displayName
         else { return nil }
         let cleaned = objects.first?.type == .email ? cleanSubject(base) : base
-        return withReference(cleaned, reference(for: objects))
+        return fitted(withReference(cleaned, reference(for: objects)))
     }
 
     /// Groups drops for learning: corrections to one kind (an Outlook email,

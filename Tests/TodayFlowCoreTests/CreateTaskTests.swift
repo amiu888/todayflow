@@ -60,6 +60,15 @@ struct CreateTaskTests {
         }
     }
 
+    @Test func errorsReadAsSentences_notAsErrorNumbers() {
+        let tooLong = CreateTask.Error.titleTooLong.localizedDescription
+        #expect(tooLong.contains("200"))
+        #expect(!tooLong.contains("error 2"))
+        #expect(CreateTask.Error.emptyTitle.localizedDescription == "Give the task a title first.")
+        let orphan = CreateTask.Error.invalidParent(kind: .subtask, parentKind: nil).localizedDescription
+        #expect(!orphan.contains("CreateTask.Error"))
+    }
+
     @Test func invalidParentThrows() async throws {
         let (uc, _) = makeUseCase()
         let task = try await uc.execute(.init(title: "A task"))

@@ -87,4 +87,39 @@ struct SmartTitleTests {
         let note = RecognizedObject(type: .text, displayName: "note", previewText: "Book flights")
         #expect(SmartTitle.fromAI("Book flights for 2 people", objects: [note]) == "Book flights for 2 people")
     }
+
+    // A dropped item must never make a title CreateTask refuses (over 200).
+    @Test func longDroppedNames_areShortenedAtAWord() {
+        let name = Array(repeating: "quarterly-report final", count: 12).joined(separator: " ")
+        #expect(name.count > CreateTask.maxTitleLength)
+        let file = RecognizedObject(type: .file, displayName: name + ".pdf", suggestedTitle: name)
+        let title = SmartTitle.inferredTitle(for: [file]) ?? ""
+        #expect(title.count <= SmartTitle.maxInferredLength)
+        #expect(title.hasSuffix("…"))
+        #expect(title.hasPrefix("quarterly-report final quarterly-report"))
+        #expect(!title.dropLast().hasSuffix(" "))
+        #expect(CaptureDraftBuilder().build(objects: [file]).title == title)
+    }
+
+    @Test func longLinksAndPageTitles_stayUnderTheLimit_withTheReferenceInFront() {
+        let url = "https://example.com/" + String(repeating: "a", count: 400)
+        let link = RecognizedObject(type: .url, displayName: url, reference: url)
+        #expect((SmartTitle.inferredTitle(for: [link]) ?? "").count <= SmartTitle.maxInferredLength)
+
+        let page = RecognizedObject(
+            type: .url, displayName: "x", metadata: ["jiraIssueKey": "OPS-42"],
+            suggestedTitle: Array(repeating: "Rotate the signing keys", count: 15).joined(separator: " ")
+        )
+        let title = SmartTitle.inferredTitle(for: [page]) ?? ""
+        #expect(title.hasPrefix("OPS-42: Rotate the signing keys"))
+        #expect(title.count <= SmartTitle.maxInferredLength)
+    }
+
+    @Test func longAITitles_areShortened_andLineBreaksBecomeSpaces() {
+        let note = RecognizedObject(type: .text, displayName: "note", previewText: "Book flights")
+        let long = Array(repeating: "Book the flights and the hotel", count: 12).joined(separator: " ")
+        #expect(SmartTitle.fromAI(long, objects: [note]).count <= SmartTitle.maxInferredLength)
+        #expect(SmartTitle.fitted("Book flights\nfor two") == "Book flights for two")
+        #expect(SmartTitle.fitted("Short title") == "Short title")
+    }
 }

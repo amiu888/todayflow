@@ -239,7 +239,7 @@ public struct CaptureSheetView: View {
         titleTextField
             .overlay(alignment: .trailing) {
                 AIRewriteButton(text: draft.title, field: "Title", compact: true) { text in
-                    draft.title = text
+                    draft.title = SmartTitle.fitted(text)
                 }
                 .padding(.trailing, 12)
             }

@@ -62,6 +62,9 @@ public struct CreateTask: Sendable {
         }
     }
 
+    /// The longest title a work item may have.
+    public static let maxTitleLength = 200
+
     public enum Error: Swift.Error, Equatable {
         case emptyTitle
         case titleTooLong
@@ -86,7 +89,7 @@ public struct CreateTask: Sendable {
     public func execute(_ input: Input) async throws -> WorkItem {
         let title = input.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { throw Error.emptyTitle }
-        guard title.count <= 200 else { throw Error.titleTooLong }
+        guard title.count <= Self.maxTitleLength else { throw Error.titleTooLong }
 
         if let parentId = input.parentId {
             guard let parent = await repository.item(parentId) else {
@@ -129,5 +132,24 @@ public struct CreateTask: Sendable {
         )
         try await repository.save(item)
         return item
+    }
+}
+
+// What the capture and detail windows show when a save is refused. Without
+// this the user sees "TodayFlowCore.CreateTask.Error error 2".
+extension CreateTask.Error: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case .emptyTitle:
+            return "Give the task a title first."
+        case .titleTooLong:
+            return "The title is too long. Keep it under \(CreateTask.maxTitleLength) characters "
+                + "and put the rest in the notes."
+        case .invalidParent(let kind, let parentKind):
+            guard let parentKind else {
+                return "The project or task this belongs to no longer exists. Choose another one."
+            }
+            return "A \(kind.rawValue) cannot go inside a \(parentKind.rawValue). Choose another place for it."
+        }
     }
 }

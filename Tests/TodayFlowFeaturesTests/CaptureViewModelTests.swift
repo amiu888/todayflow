@@ -1128,3 +1128,36 @@ func newTask_startsAtTheCurrentHour_andIsDueLater() async {
     #expect(late.draft.startAt == date(2026, 11, 3, hour: 23))
     #expect(late.draft.endAt > late.draft.startAt)
 }
+
+// MARK: - Long names
+
+@Test @MainActor
+func save_aDropWithAVeryLongName_stillBecomesATask() async {
+    let f = Fixture()
+    let name = Array(repeating: "meeting notes and actions", count: 12).joined(separator: " ")
+    #expect(name.count > 200)
+    f.vm.prepare(
+        dropped: [DroppedObject(text: name)],
+        recognized: [RecognizedObject(type: .text, displayName: "Pasted text", suggestedTitle: name, previewText: name)]
+    )
+
+    await f.vm.save()
+
+    #expect(f.vm.lastError == nil)
+    #expect(f.vm.savedItem != nil)
+    #expect((f.vm.savedItem?.title.count ?? 999) <= 200)
+    // Nothing is lost: the whole text is in the notes.
+    #expect(f.vm.savedItem?.descriptionMd == name)
+}
+
+@Test @MainActor
+func save_aTypedTitleOver200_saysSoInWords() async {
+    let f = Fixture()
+    f.vm.draft.title = String(repeating: "a", count: 230)
+
+    await f.vm.save()
+
+    #expect(f.vm.savedItem == nil)
+    #expect(f.vm.lastError?.contains("200") == true)
+    #expect(f.vm.lastError?.contains("error 2") != true)
+}

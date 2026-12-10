@@ -969,7 +969,9 @@ public final class DetailViewModel {
                 try await create.execute(
                     CreateTask.Input(
                         kind: kind,
-                        title: suggestion.title,
+                        // An AI step can run long; a refused title would
+                        // stop the rest of the list from being added.
+                        title: SmartTitle.fitted(suggestion.title),
                         descriptionMd: description,
                         parentId: parentId,
                         startAt: clock(),
