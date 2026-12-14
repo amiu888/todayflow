@@ -51,6 +51,8 @@ public final class EndOfDayReviewViewModel {
     @ObservationIgnored private let clock: @Sendable () -> Date
     @ObservationIgnored public var onFinished: (@MainActor () -> Void)?
     @ObservationIgnored private var hasFinished = false
+    /// Tasks the user chose to keep for today: a refresh must not bring them back.
+    @ObservationIgnored private var keptIds: Set<UUIDv7> = []
 
     public init(
         repository: any WorkItemRepository,
@@ -78,12 +80,26 @@ public final class EndOfDayReviewViewModel {
         defer { isLoading = false }
         lastError = nil
 
+        rows = await openRows()
+        if rows.isEmpty {
+            finish()
+        }
+    }
+
+    /// Reads the list again when the window comes back to the front, so a
+    /// task finished in the Today list or on another device is not offered
+    /// again. Tasks kept for today stay out. Never closes the window.
+    public func refresh() async {
+        guard !hasFinished, !isLoading else { return }
+        rows = await openRows().filter { !keptIds.contains($0.id) }
+    }
+
+    private func openRows() async -> [Row] {
         let now = clock()
         let day = calendar.calendar.startOfDay(for: now)
         let result = await TodayQuery(repository: repository, calendar: calendar)
             .execute(on: day, at: now)
-
-        rows = result.all.map { item in
+        return result.all.map { item in
             Row(
                 id: item.id,
                 title: item.title,
@@ -92,13 +108,22 @@ public final class EndOfDayReviewViewModel {
                 isOverdue: item.endAt < now
             )
         }
-        if rows.isEmpty {
-            finish()
+    }
+
+    /// True when the row's task was finished or deleted somewhere else since
+    /// the list was loaded. Such a row has nothing left to decide: it goes.
+    private func clearIfResolvedElsewhere(_ id: UUIDv7) async -> Bool {
+        guard let item = await repository.item(id), !item.status.isTerminal, item.deletedAt == nil else {
+            remove(id)
+            return true
         }
+        return false
     }
 
     /// FR-43 "Move to tomorrow": next working day's end of business.
     public func moveToTomorrow(_ id: UUIDv7) async {
+        lastError = nil
+        if await clearIfResolvedElsewhere(id) { return }
         do {
             try await MoveToTomorrow(
                 repository: repository,
@@ -113,6 +138,8 @@ public final class EndOfDayReviewViewModel {
 
     /// FR-43 "Pick a date": end of business on the chosen day.
     public func move(_ id: UUIDv7, to date: Date) async {
+        lastError = nil
+        if await clearIfResolvedElsewhere(id) { return }
         do {
             try await RescheduleTask(
                 repository: repository,
@@ -128,6 +155,8 @@ public final class EndOfDayReviewViewModel {
     /// FR-43 "Done": complete the task through the normal use case, so chains
     /// and blocked prerequisites behave exactly as on the Today list.
     public func markDone(_ id: UUIDv7) async {
+        lastError = nil
+        if await clearIfResolvedElsewhere(id) { return }
         do {
             try await CompleteTask(
                 repository: repository,
@@ -136,15 +165,35 @@ public final class EndOfDayReviewViewModel {
             ).execute(id, at: clock())
             remove(id)
         } catch CompleteTask.Error.blocked {
-            lastError = "This task is blocked by an unfinished prerequisite."
+            lastError = await blockedMessage(for: id)
+        } catch CompleteTask.Error.alreadyTerminal, CompleteTask.Error.notFound {
+            remove(id)
         } catch {
             lastError = error.localizedDescription
         }
     }
 
+    /// "“Sign the contract” is waiting on “Get the quote”. …"
+    private func blockedMessage(for id: UUIDv7) async -> String {
+        let title = rows.first { $0.id == id }?.title ?? "This task"
+        var waitingOn: [String] = []
+        for link in await linkRepository.links(to: id) where link.kind == .blocks {
+            if let blocker = await repository.item(link.fromId), !blocker.status.isTerminal {
+                waitingOn.append("“\(blocker.title)”")
+            }
+        }
+        guard !waitingOn.isEmpty else {
+            return "“\(title)” is waiting on another task. Finish that first, or move this one to tomorrow."
+        }
+        return "“\(title)” is waiting on \(waitingOn.joined(separator: " and ")). "
+            + "Finish that first, or move this one to tomorrow."
+    }
+
     /// FR-43 "Cancel"/"Keep": leave the task untouched and take it out of the
     /// review list. The review closes once every row is resolved.
     public func keep(_ id: UUIDv7) {
+        lastError = nil
+        keptIds.insert(id)
         remove(id)
     }
 

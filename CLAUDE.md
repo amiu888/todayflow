@@ -9,7 +9,7 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
 - Core (entities, use cases, ports), Persistence (GRDB, outbox, FTS), Recognition
   (eleven recognizers + pipeline), Design, Features, Mac composition root,
   TodayFlowAI (OpenAI-compatible client + four AI features), TodayFlowSync (server sync: `SyncClient`, `SyncRunner`).
-- `swift build` is warning-free; `swift test` passes **1,089 tests**; the XCUITest suite has 22 cases.
+- `swift build` is warning-free; `swift test` passes **1,102 tests**; the XCUITest suite has 22 cases.
 - Daily database backups (keep 7) and JSON/CSV export are implemented (NFR-09).
 - Schema v2 adds an append-only `activity` audit table; GRDB repositories record
   who/when/source-app/location for creates, edits, status, links, drops, reminders.
@@ -82,6 +82,8 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
   page-title fetch (it is a sign-in page). Folders synced by OneDrive already drop as folders.
 - Contacts window (Mac): the sidebar selection is `ContactSidebarItem` (`.all` or a group). Do not put
 - Titles: `CreateTask` refuses a title over 200 characters (`CreateTask.maxTitleLength`). Every title the app makes itself (drops, page titles, AI) goes through `SmartTitle.fitted` (120 characters, cut at a word, ends in "…"); the attachment keeps the full name. `CreateTask.Error` is a `LocalizedError`, so a refused save reads as a sentence.
+- Task window drafts: text typed but not added (note, note edit, checklist step, subtask) lives in `DetailViewModel.drafts`, not in view `@State`. Save, Complete, Reopen and Move to tomorrow call `commitIncludingDrafts()`. Closing the window or quitting with a draft shows a Save / Don't Save / Cancel sheet (`WindowManager.saveBeforeClosing`). Field edits still save on their own.
+- Use-case errors are `LocalizedError` (`UseCaseErrorMessages.swift`); add a sentence there for every new error case. The End-of-Day review clears a row whose task was finished or deleted elsewhere and reloads when its window becomes key.
   `.badge` on a sidebar row: it made "All Contacts" unselectable. Every in-app drag type must be listed in
   `Resources/Info.plist` `UTExportedTypeDeclarations` (`com.todayflow.work-item`, `com.todayflow.contact`),
   or drops are refused; a drop hands the payload back as bytes or a temporary file (`ContactDragPayload.payload(from:)`).

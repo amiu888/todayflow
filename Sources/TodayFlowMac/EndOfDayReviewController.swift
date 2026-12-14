@@ -12,6 +12,7 @@ import TodayFlowFeatures
 public final class EndOfDayReviewController: NSObject, NSWindowDelegate {
     private let environment: AppEnvironment
     private var window: NSWindow?
+    private var model: EndOfDayReviewViewModel?
     /// The Today panel (or slim bar) the new window should open beside.
     public var mainWindowProvider: (@MainActor () -> NSWindow?)?
 
@@ -37,6 +38,7 @@ public final class EndOfDayReviewController: NSObject, NSWindowDelegate {
             calendar: environment.workCalendar,
             onFinished: { [weak self] in self?.dismiss() }
         )
+        self.model = model
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
             styleMask: [.titled, .closable],
@@ -61,10 +63,20 @@ public final class EndOfDayReviewController: NSObject, NSWindowDelegate {
     public func dismiss() {
         window?.close()
         window = nil
+        model = nil
     }
 
     public func windowWillClose(_ notification: Notification) {
         window = nil
+        model = nil
+    }
+
+    /// The review can sit open for hours. Coming back to it reads the list
+    /// again, so a task finished in the Today list or on the iPhone since
+    /// then is not offered again (its Done button used to fail).
+    public func windowDidBecomeKey(_ notification: Notification) {
+        guard let model else { return }
+        Task { @MainActor in await model.refresh() }
     }
 }
 #endif

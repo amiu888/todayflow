@@ -680,14 +680,15 @@ public final class WindowManager: NSObject, NSWindowDelegate {
 
     /// Closing a task window (red button or ⌘W) saves unsaved edits first.
     /// If the save fails, the user chooses to keep editing or discard.
+    /// Text that was typed but never added (a note, a checklist step, a
+    /// subtask) is asked about first: Save, Don't Save or Cancel.
     public func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard let id = detailId(for: sender), let model = detailModels[id] else { return true }
         sender.makeFirstResponder(nil)
-        guard model.hasUnsavedChanges else { return true }
+        guard model.hasPendingDrafts || model.hasUnsavedChanges else { return true }
         Task { @MainActor [weak self, weak sender] in
-            let saved = await model.commit()
-            guard let sender else { return }
-            if saved || self?.confirmDiscard(model.lastError, in: sender) == true {
+            guard let self, let sender else { return }
+            if await self.saveBeforeClosing(model, window: sender, discardTitle: "Close Without Saving") {
                 sender.close()
             }
         }
@@ -695,20 +696,69 @@ public final class WindowManager: NSObject, NSWindowDelegate {
     }
 
     /// Saves every open task window. Returns `false` if any save failed and
-    /// the user chose to stay (used before quitting).
+    /// the user chose to stay, or the user cancelled (used before quitting).
     public func saveAllOpenTasks() async -> Bool {
         for (id, model) in detailModels {
             let window = windows[.detail(id)]
             window?.makeFirstResponder(nil)
-            guard model.hasUnsavedChanges else { continue }
-            if await model.commit() { continue }
-            guard let window else { continue }
-            window.makeKeyAndOrderFront(nil)
-            if !confirmDiscard(model.lastError, in: window, discardTitle: "Quit Anyway") {
+            guard model.hasPendingDrafts || model.hasUnsavedChanges else { continue }
+            guard let window else {
+                await model.commitIncludingDrafts()
+                continue
+            }
+            if model.hasPendingDrafts { window.makeKeyAndOrderFront(nil) }
+            if !(await saveBeforeClosing(model, window: window, discardTitle: "Quit Anyway")) {
                 return false
             }
         }
         return true
+    }
+
+    enum DraftChoice { case save, discard, keepEditing }
+
+    /// Saves what a task window holds before it closes. Returns `true` when
+    /// the window may close.
+    private func saveBeforeClosing(
+        _ model: DetailViewModel,
+        window: NSWindow,
+        discardTitle: String
+    ) async -> Bool {
+        if model.hasPendingDrafts {
+            switch await askAboutDrafts(model, in: window) {
+            case .keepEditing: return false
+            case .discard: model.discardDrafts()
+            case .save: break
+            }
+        }
+        // Edits to the fields save on their own, as they always have.
+        if await model.commitIncludingDrafts() { return true }
+        window.makeKeyAndOrderFront(nil)
+        return confirmDiscard(model.lastError, in: window, discardTitle: discardTitle)
+    }
+
+    /// "Save your changes?" as a sheet on the task window. Return saves, Esc
+    /// goes back to the task.
+    private func askAboutDrafts(_ model: DetailViewModel, in window: NSWindow) async -> DraftChoice {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        let title = model.edit.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        alert.messageText = title.isEmpty
+            ? "Save your changes before closing?"
+            : "Save your changes to “\(SmartTitle.fitted(title, limit: 60))” before closing?"
+        alert.informativeText = "Not saved yet:\n"
+            + model.pendingDraftSummary.map { "• \($0)" }.joined(separator: "\n")
+            + "\n\nSave keeps it with everything else you changed."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        let discard = alert.addButton(withTitle: "Don’t Save")
+        discard.hasDestructiveAction = true
+        discard.keyEquivalent = "d"
+        discard.keyEquivalentModifierMask = .command
+        switch await alert.beginSheetModal(for: window) {
+        case .alertFirstButtonReturn: return .save
+        case .alertThirdButtonReturn: return .discard
+        default: return .keepEditing
+        }
     }
 
     private func detailId(for window: NSWindow) -> UUIDv7? {

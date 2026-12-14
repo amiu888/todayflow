@@ -69,6 +69,25 @@ struct CreateTaskTests {
         #expect(!orphan.contains("CreateTask.Error"))
     }
 
+    @Test func everyUseCaseError_readsAsASentence() {
+        let errors: [any Swift.Error] = [
+            CompleteTask.Error.notFound, CompleteTask.Error.blocked, CompleteTask.Error.alreadyTerminal,
+            DeleteTask.Error.notFound, MoveToTomorrow.Error.notFound,
+            LinkTasks.Error.selfLink, LinkTasks.Error.notFound, LinkTasks.Error.duplicate,
+            LinkTasks.Error.chainFull, LinkTasks.Error.wouldCreateLoop,
+            ReorderTask.Error.notFound, ReorderTask.Error.invalidParent(kind: .task, parentKind: .subtask),
+            SetPriority.Error.notFound, SetPriority.Error.unchanged,
+            RescheduleTask.Error.notFound, RescheduleTask.Error.dateInPast,
+            SetStartTime.Error.notFound, SetStatus.Error.notFound, SetStatus.Error.unchanged,
+        ]
+        for error in errors {
+            let text = error.localizedDescription
+            #expect(!text.contains("Error error"), "\(error) shows as “\(text)”")
+            #expect(!text.contains("couldn’t be completed"), "\(error) shows as “\(text)”")
+            #expect(text.hasSuffix("."))
+        }
+    }
+
     @Test func invalidParentThrows() async throws {
         let (uc, _) = makeUseCase()
         let task = try await uc.execute(.init(title: "A task"))

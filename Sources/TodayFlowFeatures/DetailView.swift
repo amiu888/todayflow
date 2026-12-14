@@ -44,8 +44,6 @@ public struct DetailView: View {
     @State private var newContactName = ""
     @State private var newContactEmail = ""
     @State private var newContactPhone = ""
-    @State private var newActionText = ""
-    @State private var newChildTitle = ""
     @State private var showingNewProject = false
     @State private var newProjectName = ""
     @State private var isActivityExpanded = false
@@ -904,8 +902,12 @@ public struct DetailView: View {
 
     @MainActor
     private var descriptionSection: some View {
-        DescriptionNotesView(
+        @Bindable var model = model
+        return DescriptionNotesView(
             notes: model.notes,
+            newText: $model.drafts.note,
+            editingId: $model.drafts.editingNoteId,
+            editText: $model.drafts.editingNoteText,
             onAdd: { text in Task { await model.addNote(text) } },
             onUpdate: { id, text in Task { await model.updateNote(id, text: text) } },
             onDelete: { id in Task { await model.deleteNote(id) } }
@@ -1018,7 +1020,7 @@ public struct DetailView: View {
 
             if model.canAddChild {
                 HStack(spacing: 8) {
-                    TextField(model.addChildPlaceholder, text: $newChildTitle)
+                    TextField(model.addChildPlaceholder, text: Bindable(model).drafts.subtaskTitle)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { addChild() }
                     Button {
@@ -1028,7 +1030,7 @@ public struct DetailView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(
-                        newChildTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        model.drafts.subtaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || model.isSaving
                     )
                     .accessibilityLabel(model.addChildPlaceholder)
@@ -1163,11 +1165,11 @@ public struct DetailView: View {
     }
 
     private func addChild() {
-        let title = newChildTitle
+        let title = model.drafts.subtaskTitle
         Task {
             await model.addChild(title: title)
             if model.lastError == nil {
-                newChildTitle = ""
+                model.drafts.subtaskTitle = ""
             }
         }
     }
@@ -1222,7 +1224,7 @@ public struct DetailView: View {
             }
 
             HStack(spacing: 8) {
-                TextField("Email, ask a question, or a short step…", text: $newActionText)
+                TextField("Email, ask a question, or a short step…", text: Bindable(model).drafts.checklistItem)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { addAction() }
 
@@ -1233,7 +1235,7 @@ public struct DetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(
-                    newActionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    model.drafts.checklistItem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                         || model.isSaving
                 )
                 .accessibilityLabel("Add action")
@@ -1242,11 +1244,11 @@ public struct DetailView: View {
     }
 
     private func addAction() {
-        let text = newActionText
+        let text = model.drafts.checklistItem
         Task {
             await model.addAction(text)
             if model.lastError == nil {
-                newActionText = ""
+                model.drafts.checklistItem = ""
             }
         }
     }

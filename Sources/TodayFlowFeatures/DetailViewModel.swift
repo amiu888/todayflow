@@ -2,6 +2,22 @@ import Foundation
 import Observation
 import TodayFlowCore
 
+/// Text the user typed into the task window but has not added yet. Closing
+/// the window asks before throwing any of it away.
+public struct DetailDrafts: Equatable, Sendable {
+    /// The "Add a note…" box.
+    public var note = ""
+    /// The note open for editing, and its text so far.
+    public var editingNoteId: String?
+    public var editingNoteText = ""
+    /// The "add a step" field of the checklist.
+    public var checklistItem = ""
+    /// The "add a subtask" field.
+    public var subtaskTitle = ""
+
+    public init() {}
+}
+
 /// The editable fields of the detail window (driver.md FR-20, FR-22).
 ///
 /// Grouped into one struct so the view can bind with a single `$model.edit`
@@ -167,6 +183,10 @@ public final class DetailViewModel {
 
     /// True when the host supplied reminder storage (the production app does).
     public var remindersAvailable: Bool { reminderRepository != nil }
+
+    /// Text typed into the window but not added yet. It lives here, not in
+    /// the views, so closing the window can see it and offer to save it.
+    public var drafts = DetailDrafts()
 
     /// The host's "close the window" hook, called after a successful delete.
     @ObservationIgnored public var onClosed: (@MainActor () -> Void)?
@@ -588,10 +608,77 @@ public final class DetailViewModel {
         return await task.value
     }
 
+    // MARK: Typed but not added
+
+    private var editedNoteChange: (id: String, text: String)? {
+        guard let id = drafts.editingNoteId,
+              let note = notes.first(where: { $0.id == id }),
+              note.text != drafts.editingNoteText
+        else { return nil }
+        return (id, drafts.editingNoteText)
+    }
+
+    /// What closing the window now would lose, one line each, for the
+    /// "save before closing?" question. Empty when nothing is pending.
+    public var pendingDraftSummary: [String] {
+        var lines: [String] = []
+        if !Self.isBlank(drafts.note) { lines.append("A note you typed but didn't add") }
+        if editedNoteChange != nil { lines.append("A change to a note you didn't save") }
+        if !Self.isBlank(drafts.checklistItem) { lines.append("A checklist step you typed but didn't add") }
+        if !Self.isBlank(drafts.subtaskTitle), canAddChild { lines.append("A subtask you typed but didn't add") }
+        return lines
+    }
+
+    public var hasPendingDrafts: Bool { !pendingDraftSummary.isEmpty }
+
+    private static func isBlank(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Throws away what was typed but not added. Saved edits are untouched.
+    public func discardDrafts() {
+        drafts = DetailDrafts()
+    }
+
+    /// Saves everything the window holds: the typed note, a note being
+    /// edited, a typed checklist step and subtask, then the fields. Returns
+    /// `true` only when all of it is stored. A step or subtask that could not
+    /// be added stays in its field, with the error shown.
+    @discardableResult
+    public func commitIncludingDrafts() async -> Bool {
+        if let change = editedNoteChange {
+            drafts.editingNoteId = nil
+            drafts.editingNoteText = ""
+            await updateNote(change.id, text: change.text)
+        } else if drafts.editingNoteId != nil {
+            drafts.editingNoteId = nil
+            drafts.editingNoteText = ""
+        }
+        if !Self.isBlank(drafts.note) {
+            // Once the note is in the description it is an ordinary unsaved
+            // edit: a failed save keeps it there, so it is never typed twice.
+            let text = drafts.note
+            drafts.note = ""
+            await addNote(text)
+        }
+        if !Self.isBlank(drafts.checklistItem) {
+            await addAction(drafts.checklistItem)
+            guard lastError == nil else { return false }
+            drafts.checklistItem = ""
+        }
+        if !Self.isBlank(drafts.subtaskTitle), canAddChild {
+            await addChild(title: drafts.subtaskTitle)
+            guard lastError == nil else { return false }
+            drafts.subtaskTitle = ""
+        }
+        return await commit()
+    }
+
     /// Save button: saves, then asks the host to close the window. Stays open
-    /// (with the error shown) when the save fails.
+    /// (with the error shown) when the save fails. A note the user typed but
+    /// forgot to add is saved with the rest.
     public func saveAndClose() async {
-        if await commit() {
+        if await commitIncludingDrafts() {
             onSavedAndClosed?("Saved")
         }
     }
@@ -600,17 +687,17 @@ public final class DetailViewModel {
     // they leave the window open (with the error shown) when anything fails.
 
     public func completeAndClose() async {
-        guard await commit(), await complete() else { return }
+        guard await commitIncludingDrafts(), await complete() else { return }
         onSavedAndClosed?("Completed")
     }
 
     public func reopenAndClose() async {
-        guard await commit(), await setStatus(.todo) else { return }
+        guard await commitIncludingDrafts(), await setStatus(.todo) else { return }
         onSavedAndClosed?("Reopened")
     }
 
     public func moveToTomorrowAndClose() async {
-        guard await commit(), await moveToTomorrow() else { return }
+        guard await commitIncludingDrafts(), await moveToTomorrow() else { return }
         onSavedAndClosed?("Moved to tomorrow")
     }
 

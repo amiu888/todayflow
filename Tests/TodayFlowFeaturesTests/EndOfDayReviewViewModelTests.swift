@@ -184,4 +184,100 @@ struct EndOfDayReviewViewModelTests {
         #expect(model.lastError != nil)
         #expect(model.rows.contains { $0.id == blocked.id })
     }
+
+    // MARK: Rows that changed behind the review's back
+
+    @Test @MainActor
+    func markDone_onATaskFinishedSomewhereElse_justClearsTheRow() async throws {
+        let f = ReviewFixture()
+        let task = reviewTask("Budget draft")
+        let other = reviewTask("Call supplier", displayOrder: "a2")
+        await f.repository.seed(task)
+        await f.repository.seed(other)
+        let model = f.model()
+        await model.load()
+        // Finished in the Today list or on the iPhone while the review was open.
+        try await CompleteTask(repository: f.repository, linkRepository: f.links).execute(task.id, at: reviewNow)
+
+        await model.markDone(task.id)
+
+        #expect(model.lastError == nil)
+        #expect(model.rows.map(\.title) == ["Call supplier"])
+    }
+
+    @Test @MainActor
+    func markDone_onADeletedTask_justClearsTheRow() async throws {
+        let f = ReviewFixture()
+        let task = reviewTask("Budget draft")
+        let other = reviewTask("Call supplier", displayOrder: "a2")
+        await f.repository.seed(task)
+        await f.repository.seed(other)
+        let model = f.model()
+        await model.load()
+        try await f.repository.softDelete(task.id, at: reviewNow)
+
+        await model.markDone(task.id)
+
+        #expect(model.lastError == nil)
+        #expect(model.rows.map(\.title) == ["Call supplier"])
+    }
+
+    @Test @MainActor
+    func moveToTomorrow_onATaskFinishedSomewhereElse_leavesItDone() async throws {
+        let f = ReviewFixture()
+        let task = reviewTask("Budget draft")
+        let other = reviewTask("Call supplier", displayOrder: "a2")
+        await f.repository.seed(task)
+        await f.repository.seed(other)
+        let model = f.model()
+        await model.load()
+        try await CompleteTask(repository: f.repository, linkRepository: f.links).execute(task.id, at: reviewNow)
+
+        await model.moveToTomorrow(task.id)
+
+        #expect(model.lastError == nil)
+        #expect(model.rows.map(\.title) == ["Call supplier"])
+        let stored = await f.repository.item(task.id)
+        #expect(stored?.status == .done)
+        #expect(stored?.endAt == task.endAt)
+    }
+
+    @Test @MainActor
+    func aBlockedTask_saysWhatItIsWaitingOn_andTheMessageGoesAwayAfterTheNextAction() async throws {
+        let f = ReviewFixture()
+        let blocker = reviewTask("Get the quote", displayOrder: "a1")
+        let blocked = reviewTask("Sign the contract", displayOrder: "a2")
+        await f.repository.seed(blocker)
+        await f.repository.seed(blocked)
+        try await f.links.save(ItemLink(fromId: blocker.id, toId: blocked.id, kind: .blocks))
+        let model = f.model()
+        await model.load()
+
+        await model.markDone(blocked.id)
+        #expect(model.lastError == "“Sign the contract” is waiting on “Get the quote”. Finish that first, or move this one to tomorrow.")
+
+        await model.markDone(blocker.id)
+        #expect(model.lastError == nil)
+        await model.markDone(blocked.id)
+        #expect(model.lastError == nil)
+        #expect(f.log.count == 1)
+    }
+
+    @Test @MainActor
+    func refresh_dropsWhatWasFinishedElsewhere_andLeavesKeptTasksOut() async throws {
+        let f = ReviewFixture()
+        let a = reviewTask("Budget draft", displayOrder: "a1")
+        let b = reviewTask("Call supplier", displayOrder: "a2")
+        let c = reviewTask("Book flights", displayOrder: "a3")
+        for task in [a, b, c] { await f.repository.seed(task) }
+        let model = f.model()
+        await model.load()
+        model.keep(b.id)
+        try await CompleteTask(repository: f.repository, linkRepository: f.links).execute(a.id, at: reviewNow)
+
+        await model.refresh()
+
+        #expect(model.rows.map(\.title) == ["Book flights"])
+        #expect(f.log.count == 0)
+    }
 }

@@ -6,15 +6,17 @@ import TodayFlowDesign
 /// left. "Hide times" folds the time column away (remembered per Mac).
 struct DescriptionNotesView: View {
     let notes: [DescriptionLog.Note]
+    // Owned by the task model, so closing the window can see a note that
+    // was typed but not added.
+    @Binding var newText: String
+    @Binding var editingId: String?
+    @Binding var editText: String
     let onAdd: @MainActor (String) -> Void
     let onUpdate: @MainActor (String, String) -> Void
     let onDelete: @MainActor (String) -> Void
     var now: Date = .now
 
     @AppStorage("todayflow.notes.showTimes") private var showTimes = true
-    @State private var newText = ""
-    @State private var editingId: String?
-    @State private var editText = ""
     @State private var hoveredId: String?
     @FocusState private var composerFocused: Bool
 
