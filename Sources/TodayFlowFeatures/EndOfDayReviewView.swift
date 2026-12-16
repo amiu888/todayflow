@@ -97,26 +97,8 @@ public struct EndOfDayReviewView: View {
     @MainActor
     private func rowView(_ row: EndOfDayReviewViewModel.Row) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Circle()
-                    .fill(PriorityColor.color(for: row.priority, in: colorScheme))
-                    .frame(width: 8, height: 8)
-
-                Text(row.title)
-                    .font(.body.weight(.medium))
-                    .lineLimit(2)
-
-                Spacer()
-
-                if row.isOverdue {
-                    Text("Overdue")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color(hex: "#d03b3b"))
-                } else {
-                    Text(row.endAt.formatted(date: .omitted, time: .shortened))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+            ReviewTitleButton(row: row, colorScheme: colorScheme) {
+                model.open(row.id)
             }
 
             HStack(spacing: 8) {
@@ -272,5 +254,54 @@ public struct EndOfDayReviewView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
+    }
+}
+
+/// A review row's top line: priority dot, title and due time. The whole line
+/// is one button that opens the task; the title underlines under the pointer
+/// so it reads as something to click.
+private struct ReviewTitleButton: View {
+    let row: EndOfDayReviewViewModel.Row
+    let colorScheme: ColorScheme
+    let open: @MainActor () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Circle()
+                    .fill(PriorityColor.color(for: row.priority, in: colorScheme))
+                    .frame(width: 8, height: 8)
+
+                Text(row.title)
+                    .font(.body.weight(.medium))
+                    .underline(isHovering)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+
+                Spacer()
+
+                if row.isOverdue {
+                    Text("Overdue")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color(hex: "#d03b3b"))
+                } else {
+                    Text(row.endAt.formatted(date: .omitted, time: .shortened))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(isHovering ? .secondary : .tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .help("Open this task")
+        .accessibilityLabel("Open \(row.title)")
+        .accessibilityHint(row.isOverdue ? "Overdue" : "Due \(row.endAt.formatted(date: .omitted, time: .shortened))")
     }
 }

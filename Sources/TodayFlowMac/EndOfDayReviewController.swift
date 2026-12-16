@@ -1,6 +1,7 @@
 #if canImport(AppKit)
 import AppKit
 import SwiftUI
+import TodayFlowCore
 import TodayFlowFeatures
 
 /// Hosts the end-of-day review in its own window (driver.md FR-43).
@@ -15,6 +16,8 @@ public final class EndOfDayReviewController: NSObject, NSWindowDelegate {
     private var model: EndOfDayReviewViewModel?
     /// The Today panel (or slim bar) the new window should open beside.
     public var mainWindowProvider: (@MainActor () -> NSWindow?)?
+    /// Opens a task's window when its row is clicked in the review.
+    public var onOpenTask: (@MainActor (UUIDv7) -> Void)?
 
     public init(environment: AppEnvironment) {
         self.environment = environment
@@ -38,6 +41,7 @@ public final class EndOfDayReviewController: NSObject, NSWindowDelegate {
             calendar: environment.workCalendar,
             onFinished: { [weak self] in self?.dismiss() }
         )
+        model.onOpenTask = { [weak self] id in self?.onOpenTask?(id) }
         self.model = model
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),

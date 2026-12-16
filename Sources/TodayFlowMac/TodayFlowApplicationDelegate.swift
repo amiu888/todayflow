@@ -55,6 +55,7 @@ public final class TodayFlowApplicationDelegate: NSObject, NSApplicationDelegate
             windowManager.aiWriter.onOpenSettings = { [weak windowManager] in windowManager?.show(.settings) }
             let review = EndOfDayReviewController(environment: environment)
             self.endOfDayReview = review
+            review.onOpenTask = { [weak windowManager] id in windowManager?.show(.detail(id)) }
             let dayPlan = DayPlanWindowController(environment: environment)
             dayPlan.onOpenSettings = { [weak windowManager] in windowManager?.show(.settings) }
             self.dayPlan = dayPlan

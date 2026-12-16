@@ -30,6 +30,7 @@ public struct ContactDragPayload: Sendable, Hashable {
     /// the same after the trip through the drag pasteboard.
     @MainActor
     public func itemProvider() -> NSItemProvider {
+        ContactDragSession.begin(self)
         let value = encoded
         let provider = NSItemProvider()
         provider.registerDataRepresentation(
@@ -106,5 +107,29 @@ public struct ContactDragPayload: Sendable, Hashable {
             }
         }
         return payloads
+    }
+}
+
+/// The contact being dragged inside this app. A drop reads it from here
+/// instead of asking the drag pasteboard for it: that round trip took about
+/// half a second, because the answer waits for the drop animation to finish.
+@MainActor
+public enum ContactDragSession {
+    public private(set) static var current: ContactDragPayload?
+
+    public static func begin(_ payload: ContactDragPayload) {
+        current = payload
+    }
+
+    /// The dragged contact, when the drop carries this app's contact type.
+    /// The session ends here, so a later drop cannot reuse it.
+    public static func take(for providers: [NSItemProvider]) -> ContactDragPayload? {
+        guard let payload = current,
+              providers.contains(where: {
+                  $0.hasItemConformingToTypeIdentifier(UTType.todayFlowContact.identifier)
+              })
+        else { return nil }
+        current = nil
+        return payload
     }
 }

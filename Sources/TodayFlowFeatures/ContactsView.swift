@@ -21,13 +21,6 @@ public struct ContactsView: View {
     @State private var newGroupParentId: UUIDv7?
     @State private var renamingGroup: ContactGroup?
     @State private var groupName = ""
-    @State private var dropTargetGroupID: UUIDv7?
-    @State private var allContactsTargeted = false
-    @State private var listTargeted = false
-
-    private var dropTypes: [UTType] {
-        [.todayFlowContact, .vCard, .fileURL, .commaSeparatedText, .plainText, .text]
-    }
 
     public init(
         model: ContactsViewModel,
@@ -45,23 +38,45 @@ public struct ContactsView: View {
         self.onOpenTask = onOpenTask
     }
 
+    // Each column is its own view, so a change in one (the row under a
+    // drag, the selection, a message) redraws that column only. As one big
+    // body, every such change rebuilt the whole contact list.
     public var body: some View {
-        VStack(spacing: 0) {
+        // Read here so this view is redrawn when a dropped contact needs an answer.
+        let pendingDrop = model.pendingDrops.first
+        return VStack(spacing: 0) {
             header
             Divider()
             NavigationSplitView {
-                sidebar
+                ContactsSidebar(
+                    model: model,
+                    onNewGroup: { parentId in
+                        newGroupName = ""
+                        newGroupParentId = parentId
+                        showingNewGroup = true
+                    },
+                    onRename: { group in
+                        renamingGroup = group
+                        groupName = group.name
+                    },
+                    onShowDuplicates: {
+                        model.refreshDuplicates()
+                        showingDuplicates = true
+                    }
+                )
             } content: {
-                contactList
+                ContactListColumn(model: model)
             } detail: {
-                detail
+                ContactsDetailColumn(
+                    model: model,
+                    onEdit: { editorContact = $0 },
+                    onOpenTask: onOpenTask
+                )
             }
             // Shown over the lists, not above them: a bar that pushed the
             // rows down moved the drop targets in the middle of a drag.
             .overlay(alignment: .bottom) {
-                if let message = model.lastMessage {
-                    messageBanner(message)
-                }
+                ContactsMessageBanner(model: model)
             }
         }
         .frame(minWidth: 580, minHeight: 420)
@@ -88,7 +103,7 @@ public struct ContactsView: View {
             ContactDuplicatesView(model: model)
         }
         .sheet(item: Binding(
-            get: { model.pendingDrops.first },
+            get: { pendingDrop },
             set: { if $0 == nil, !model.pendingDrops.isEmpty { model.cancelPendingDrops() } }
         )) { pending in
             ContactCompareView(
@@ -121,7 +136,6 @@ public struct ContactsView: View {
                 Task { await model.addGroup(name: name, parentId: parentId) }
             }
         }
-        .animation(.easeInOut(duration: 0.18), value: model.lastMessage)
         .alert(
             "Rename group",
             isPresented: Binding(
@@ -234,31 +248,58 @@ public struct ContactsView: View {
             }
         }
     }
+}
 
-    private func messageBanner(_ message: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(DesignTokens.Palette.accent)
-                .accessibilityHidden(true)
-            Text(message)
-                .font(.callout)
-                .lineLimit(2)
+/// The message that floats over the lists after a drop or a change.
+private struct ContactsMessageBanner: View {
+    let model: ContactsViewModel
+
+    var body: some View {
+        ZStack {
+            if let message = model.lastMessage {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(DesignTokens.Palette.accent)
+                        .accessibilityHidden(true)
+                    Text(message)
+                        .font(.callout)
+                        .lineLimit(2)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(DesignTokens.Palette.accent.opacity(0.35)))
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 14)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityIdentifier("contacts-message")
+            }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(DesignTokens.Palette.accent.opacity(0.35)))
-        .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
         // Never in the way of a click or a drop.
         .allowsHitTesting(false)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
-        .accessibilityIdentifier("contacts-message")
+        .animation(.easeInOut(duration: 0.18), value: model.lastMessage)
     }
+}
 
-    @MainActor
-    private var sidebar: some View {
+/// Everything a group row or All Contacts accepts: a contact dragged from the
+/// list, or a contact card from another app.
+private let contactDropTypes: [UTType] = [
+    .todayFlowContact, .vCard, .fileURL, .commaSeparatedText, .plainText, .text,
+]
+
+/// "All Contacts", Duplicates and the groups. The row under a drag is this
+/// view's own state, so moving across the rows redraws only the sidebar.
+private struct ContactsSidebar: View {
+    let model: ContactsViewModel
+    let onNewGroup: (UUIDv7?) -> Void
+    let onRename: (ContactGroup) -> Void
+    let onShowDuplicates: () -> Void
+
+    @State private var dropTargetGroupID: UUIDv7?
+    @State private var allContactsTargeted = false
+
+    var body: some View {
         // "All Contacts" is its own selectable value; a click on empty space
         // (a nil selection) keeps the current row.
         List(selection: Binding<ContactSidebarItem?>(
@@ -285,16 +326,15 @@ public struct ContactsView: View {
                         : Color.clear
                 )
                 .onDrop(
-                    of: dropTypes,
+                    of: contactDropTypes,
                     isTargeted: $allContactsTargeted
                 ) { providers in
-                    handleDrop(providers, into: nil)
+                    model.handleDrop(providers, into: nil)
                 }
                 .accessibilityIdentifier("contact-group-all")
 
             Button {
-                model.refreshDuplicates()
-                showingDuplicates = true
+                onShowDuplicates()
             } label: {
                 HStack {
                     Label {
@@ -322,9 +362,7 @@ public struct ContactsView: View {
         }
         .safeAreaInset(edge: .bottom) {
             Button {
-                newGroupName = ""
-                newGroupParentId = nil
-                showingNewGroup = true
+                onNewGroup(nil)
             } label: {
                 Label("New Group", systemImage: "folder.badge.plus")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -342,7 +380,6 @@ public struct ContactsView: View {
             .frame(width: 18)
     }
 
-    @MainActor
     @ViewBuilder
     private func groupRow(_ group: ContactGroup, isChild: Bool) -> some View {
         Label {
@@ -365,7 +402,7 @@ public struct ContactsView: View {
                 : Color.clear
         )
         .onDrop(
-            of: dropTypes,
+            of: contactDropTypes,
             isTargeted: Binding(
                 get: { dropTargetGroupID == group.id },
                 set: { targeted in
@@ -377,12 +414,11 @@ public struct ContactsView: View {
                 }
             )
         ) { providers in
-            handleDrop(providers, into: group.id)
+            model.handleDrop(providers, into: group.id)
         }
         .contextMenu {
             Button("Rename…") {
-                renamingGroup = group
-                groupName = group.name
+                onRename(group)
             }
             if isChild {
                 Button("Move to Top Level") {
@@ -390,9 +426,7 @@ public struct ContactsView: View {
                 }
             } else {
                 Button("New Subgroup…") {
-                    newGroupName = ""
-                    newGroupParentId = group.id
-                    showingNewGroup = true
+                    onNewGroup(group.id)
                 }
             }
             Divider()
@@ -402,9 +436,43 @@ public struct ContactsView: View {
         }
         .accessibilityIdentifier("contact-group-\(group.name)")
     }
+}
 
-    @MainActor
-    private var contactList: some View {
+/// The contact list with its drop target. It takes only the model, so the
+/// rest of the window can change without this column being rebuilt.
+private struct ContactListColumn: View {
+    let model: ContactsViewModel
+
+    @State private var cardTargeted = false
+
+    /// Contact cards from other apps. A contact dragged from this list is
+    /// left out on purpose: dropping it back on the same list does nothing,
+    /// and accepting it lit up and redrew the whole list as each drag began.
+    private static let cardTypes: [UTType] = [
+        .vCard, .fileURL, .commaSeparatedText, .plainText, .text,
+    ]
+
+    var body: some View {
+        ContactRows(model: model)
+            .overlay {
+                if cardTargeted {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(DesignTokens.Palette.accent.opacity(0.6), lineWidth: 2)
+                        .padding(2)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onDrop(of: Self.cardTypes, isTargeted: $cardTargeted) { providers in
+                model.handleDrop(providers, into: model.selectedGroupID)
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 280)
+    }
+}
+
+private struct ContactRows: View {
+    @Bindable var model: ContactsViewModel
+
+    var body: some View {
         List(selection: $model.selectedContactID) {
             switch model.emptyListReason {
             case .noContacts:
@@ -443,50 +511,24 @@ public struct ContactsView: View {
                 }
             }
         }
-        .listRowBackground(
-            listTargeted
-                ? DesignTokens.Palette.accent.opacity(0.08)
-                : Color.clear
-        )
-        .onDrop(of: dropTypes, isTargeted: $listTargeted) { providers in
-            handleDrop(providers, into: model.selectedGroupID)
-        }
         .onChange(of: model.selectedContactID) { _, newValue in
             Task { await model.selectContact(newValue) }
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 280)
     }
+}
 
-    /// Internal contact drags move or add; anything else is treated as an
-    /// external contact card (vCard, CSV, or text) and imported.
-    @MainActor
-    private func handleDrop(
-        _ providers: [NSItemProvider],
-        into groupId: UUIDv7?
-    ) -> Bool {
-        guard !providers.isEmpty else { return false }
-        Task {
-            let payloads = await ContactDragPayload.loadAll(from: providers)
-            if payloads.isEmpty {
-                await model.importDroppedContacts(providers, into: groupId)
-            } else {
-                for payload in payloads {
-                    await model.moveContact(payload, into: groupId)
-                }
-            }
-        }
-        return true
-    }
+private struct ContactsDetailColumn: View {
+    let model: ContactsViewModel
+    let onEdit: (Contact) -> Void
+    let onOpenTask: (@MainActor (UUIDv7) -> Void)?
 
-    @MainActor
-    @ViewBuilder
-    private var detail: some View {
+    var body: some View {
         if let contact = model.selectedContact {
             ContactDetailPane(
                 contact: contact,
                 groups: model.groups(for: contact),
                 tasks: model.selectedContactTasks,
-                onEdit: { editorContact = contact },
+                onEdit: { onEdit(contact) },
                 onDelete: {
                     Task { await model.delete(contact) }
                 },

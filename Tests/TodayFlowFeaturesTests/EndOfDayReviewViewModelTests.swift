@@ -69,6 +69,41 @@ private struct ReviewFixture {
 
 struct EndOfDayReviewViewModelTests {
     @Test @MainActor
+    func open_opensTheTask_andKeepsItsRowInTheReview() async {
+        let f = ReviewFixture()
+        let task = reviewTask("Open")
+        await f.repository.seed(task)
+        let model = f.model()
+        var opened: [UUIDv7] = []
+        model.onOpenTask = { opened.append($0) }
+        await model.load()
+
+        model.open(task.id)
+
+        #expect(opened == [task.id])
+        #expect(model.rows.map(\.title) == ["Open"])
+        #expect(f.log.count == 0)
+    }
+
+    @Test @MainActor
+    func open_ignoresATaskThatAlreadyLeftTheReview() async {
+        let f = ReviewFixture()
+        let task = reviewTask("Open")
+        let other = reviewTask("Other", displayOrder: "a2")
+        await f.repository.seed(task)
+        await f.repository.seed(other)
+        let model = f.model()
+        var opened: [UUIDv7] = []
+        model.onOpenTask = { opened.append($0) }
+        await model.load()
+        model.keep(task.id)
+
+        model.open(task.id)
+
+        #expect(opened.isEmpty)
+    }
+
+    @Test @MainActor
     func load_listsOpenTasksAndSkipsCompletedOnes() async {
         let f = ReviewFixture()
         await f.repository.seed(reviewTask("Open"))

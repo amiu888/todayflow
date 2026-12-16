@@ -38,9 +38,17 @@ public final class ContactsViewModel {
     public private(set) var lastError: String?
     public private(set) var lastMessage: String?
 
-    public var selectedGroupID: UUIDv7?
+    public var selectedGroupID: UUIDv7? {
+        didSet { if selectedGroupID != oldValue { refilter() } }
+    }
     public var selectedContactID: UUIDv7?
-    public var searchText = ""
+    public var searchText = "" {
+        didSet { if searchText != oldValue { refilter() } }
+    }
+    /// The rows of the contact list: the selected group and the search
+    /// applied. Stored, and rebuilt only when one of its inputs changes, so
+    /// drawing the list does not filter every contact again.
+    public private(set) var filteredContacts: [Contact] = []
 
     // Import preview state.
     public var importFilter = ContactImportFilter()
@@ -62,6 +70,11 @@ public final class ContactsViewModel {
     @ObservationIgnored private let deviceId: String
     @ObservationIgnored private let clock: @Sendable () -> Date
     @ObservationIgnored private var messageTask: Task<Void, Never>?
+    /// Lowercased search text per contact, in `contacts` order. Built on the
+    /// first search after a load.
+    @ObservationIgnored private var searchIndex: [String] = []
+    /// Saves of dropped contacts run one after another, in drop order.
+    @ObservationIgnored private var moveQueue: Task<Void, Never>?
     public var onOpenTask: (@MainActor (UUIDv7) -> Void)?
 
     public init(
@@ -144,18 +157,27 @@ public final class ContactsViewModel {
         return selectedGroupID
     }
 
-    public var filteredContacts: [Contact] {
+    private func refilter() {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let allowedGroups = selectedGroupID.map(groupAndDescendantIds)
-        return contacts.filter { contact in
+        guard allowedGroups != nil || !query.isEmpty else {
+            filteredContacts = contacts
+            return
+        }
+        if !query.isEmpty, searchIndex.count != contacts.count {
+            searchIndex = contacts.map(\.searchText)
+        }
+        var rows: [Contact] = []
+        for (index, contact) in contacts.enumerated() {
             if let allowedGroups,
                (contactGroupIds[contact.id] ?? []).isDisjoint(with: allowedGroups)
             {
-                return false
+                continue
             }
-            guard !query.isEmpty else { return true }
-            return contact.searchText.contains(query)
+            if !query.isEmpty, !searchIndex[index].contains(query) { continue }
+            rows.append(contact)
         }
+        filteredContacts = rows
     }
 
     public func groups(for contact: Contact) -> [ContactGroup] {
@@ -180,6 +202,8 @@ public final class ContactsViewModel {
         contactGroupIds = await repository.groupMemberships()
             .mapValues { Set($0) }
         rebuildDerivedLookups()
+        searchIndex = []
+        refilter()
         duplicates = ContactDeduplicator.duplicateGroups(in: contacts)
         // Nothing selected, or the selected contact is gone: show the first
         // one in the list (of the selected group, when there is one).
@@ -230,10 +254,18 @@ public final class ContactsViewModel {
 
     private func loadTasks(for contactId: UUIDv7) async {
         let ids = Set(await repository.taskIds(forContact: contactId))
-        let all = await workItems.allItems()
-        selectedContactTasks = all
-            .filter { ids.contains($0.id) }
-            .sorted { $0.displayOrder < $1.displayOrder }
+        var tasks: [WorkItem] = []
+        if ids.count <= 40 {
+            // A click on a contact used to read every task in the app.
+            for id in ids {
+                if let item = await workItems.item(id) { tasks.append(item) }
+            }
+        } else {
+            tasks = await workItems.allItems().filter { ids.contains($0.id) }
+        }
+        // The answer for a contact the user has already clicked away from.
+        guard selectedContactID == contactId else { return }
+        selectedContactTasks = tasks.sorted { $0.displayOrder < $1.displayOrder }
     }
 
     public func save(_ draft: Contact, groupIds: Set<UUIDv7>) async {
@@ -378,19 +410,57 @@ public final class ContactsViewModel {
         refreshDuplicates()
     }
 
+    /// A drop on a group, All Contacts or the list. A contact dragged inside
+    /// the app moves at once; anything else is read as a contact card (vCard,
+    /// CSV or text) and imported.
+    public func handleDrop(_ providers: [NSItemProvider], into groupId: UUIDv7?) -> Bool {
+        guard !providers.isEmpty else { return false }
+        if let payload = ContactDragSession.take(for: providers) {
+            if let change = applyMove(payload, into: groupId) {
+                save(change)
+            }
+            return true
+        }
+        Task {
+            let payloads = await ContactDragPayload.loadAll(from: providers)
+            if payloads.isEmpty {
+                await importDroppedContacts(providers, into: groupId)
+            } else {
+                for payload in payloads {
+                    await moveContact(payload, into: groupId)
+                }
+            }
+        }
+        return true
+    }
+
     /// Moves a contact between groups. A drag from All Contacts adds the group
     /// without removing any other membership; a drag from a group moves it.
     public func moveContact(_ payload: ContactDragPayload, into groupId: UUIDv7?) async {
+        guard let change = applyMove(payload, into: groupId) else { return }
+        await save(change).value
+    }
+
+    private struct GroupMove {
+        let contactId: UUIDv7
+        let sourceGroupId: UUIDv7?
+        let targetGroupId: UUIDv7?
+    }
+
+    /// Shows the move right away, from what is already loaded: the lists,
+    /// the counts and the message. The database write follows in `save`.
+    /// Reloading every contact first made a drop take over a second.
+    private func applyMove(_ payload: ContactDragPayload, into groupId: UUIDv7?) -> GroupMove? {
         guard let contact = contacts.first(where: { $0.id == payload.contactId })
-        else { return }
+        else { return nil }
         // Dropped back on the group it came from: nothing to do.
-        if let groupId, payload.sourceGroupId == groupId { return }
-        var groupIds = Set(await repository.groupIds(for: contact.id))
+        if let groupId, payload.sourceGroupId == groupId { return nil }
+        var groupIds = contactGroupIds[contact.id] ?? []
         let group = groupId.flatMap { id in groups.first { $0.id == id } }
         let wasMember = groupId.map(groupIds.contains) ?? false
         if payload.sourceGroupId == nil, wasMember, let group {
             flash("\(contact.displayName) is already in \(group.name).")
-            return
+            return nil
         }
         if let source = payload.sourceGroupId {
             groupIds.remove(source)
@@ -398,19 +468,69 @@ public final class ContactsViewModel {
         if let groupId {
             groupIds.insert(groupId)
         } else if payload.sourceGroupId == nil {
-            return
+            return nil
         }
+        lastError = nil
+        setGroupsInMemory(groupIds, for: contact.id)
+        if let group {
+            // From All Contacts the other groups are kept, so it is an add.
+            let verb = payload.sourceGroupId == nil ? "Added" : "Moved"
+            flash("\(verb) \(contact.displayName) to \(group.name).")
+        } else {
+            flash("Removed \(contact.displayName) from the group.")
+        }
+        return GroupMove(
+            contactId: contact.id,
+            sourceGroupId: payload.sourceGroupId,
+            targetGroupId: groupId
+        )
+    }
+
+    private func setGroupsInMemory(_ groupIds: Set<UUIDv7>, for contactId: UUIDv7) {
+        contactGroupIds[contactId] = groupIds.isEmpty ? nil : groupIds
+        rebuildDerivedLookups()
+        refilter()
+        // A contact moved out of the group on screen leaves the list.
+        let before = selectedContactID
+        showAVisibleContact()
+        if let selectedContactID, selectedContactID != before {
+            Task { await loadTasks(for: selectedContactID) }
+        } else if selectedContactID == nil {
+            selectedContactTasks = []
+        }
+    }
+
+    /// Returns once every dropped contact has been written to the database.
+    public func waitForSaves() async {
+        await moveQueue?.value
+    }
+
+    @discardableResult
+    private func save(_ move: GroupMove) -> Task<Void, Never> {
+        let previous = moveQueue
+        let task = Task { @MainActor [weak self] in
+            await previous?.value
+            await self?.write(move)
+        }
+        moveQueue = task
+        return task
+    }
+
+    /// Applies the move to what the database holds now, which is the same
+    /// rule as before, then brings the window in line if the two differed.
+    private func write(_ move: GroupMove) async {
+        var groupIds = Set(await repository.groupIds(for: move.contactId))
+        if let source = move.sourceGroupId { groupIds.remove(source) }
+        if let target = move.targetGroupId { groupIds.insert(target) }
         do {
-            try await repository.setGroups(Array(groupIds), for: contact.id)
-            await load()
-            if let group {
-                // From All Contacts the other groups are kept, so it is an add.
-                let verb = payload.sourceGroupId == nil ? "Added" : "Moved"
-                flash("\(verb) \(contact.displayName) to \(group.name).")
-            } else {
-                flash("Removed \(contact.displayName) from the group.")
+            try await repository.setGroups(Array(groupIds), for: move.contactId)
+            if (contactGroupIds[move.contactId] ?? []) != groupIds {
+                setGroupsInMemory(groupIds, for: move.contactId)
             }
         } catch {
+            // Not saved: show what is really stored, and say so.
+            await load()
+            lastMessage = nil
             lastError = error.localizedDescription
         }
     }

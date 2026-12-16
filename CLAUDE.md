@@ -9,7 +9,7 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
 - Core (entities, use cases, ports), Persistence (GRDB, outbox, FTS), Recognition
   (eleven recognizers + pipeline), Design, Features, Mac composition root,
   TodayFlowAI (OpenAI-compatible client + four AI features), TodayFlowSync (server sync: `SyncClient`, `SyncRunner`).
-- `swift build` is warning-free; `swift test` passes **1,102 tests**; the XCUITest suite has 22 cases.
+- `swift build` is warning-free; `swift test` passes **1,112 tests**; the XCUITest suite has 22 cases.
 - Daily database backups (keep 7) and JSON/CSV export are implemented (NFR-09).
 - Schema v2 adds an append-only `activity` audit table; GRDB repositories record
   who/when/source-app/location for creates, edits, status, links, drops, reminders.
@@ -81,14 +81,20 @@ Increments 1–8 from `driver.md` §11 are complete and committed:
   file name from the link (`id=`, `file=`, path, or the browser's `public.url-name`) and skip the
   page-title fetch (it is a sign-in page). Folders synced by OneDrive already drop as folders.
 - Contacts window (Mac): the sidebar selection is `ContactSidebarItem` (`.all` or a group). Do not put
-- Titles: `CreateTask` refuses a title over 200 characters (`CreateTask.maxTitleLength`). Every title the app makes itself (drops, page titles, AI) goes through `SmartTitle.fitted` (120 characters, cut at a word, ends in "…"); the attachment keeps the full name. `CreateTask.Error` is a `LocalizedError`, so a refused save reads as a sentence.
-- Task window drafts: text typed but not added (note, note edit, checklist step, subtask) lives in `DetailViewModel.drafts`, not in view `@State`. Save, Complete, Reopen and Move to tomorrow call `commitIncludingDrafts()`. Closing the window or quitting with a draft shows a Save / Don't Save / Cancel sheet (`WindowManager.saveBeforeClosing`). Field edits still save on their own.
-- Use-case errors are `LocalizedError` (`UseCaseErrorMessages.swift`); add a sentence there for every new error case. The End-of-Day review clears a row whose task was finished or deleted elsewhere and reloads when its window becomes key.
   `.badge` on a sidebar row: it made "All Contacts" unselectable. Every in-app drag type must be listed in
   `Resources/Info.plist` `UTExportedTypeDeclarations` (`com.todayflow.work-item`, `com.todayflow.contact`),
   or drops are refused; a drop hands the payload back as bytes or a temporary file (`ContactDragPayload.payload(from:)`).
   Schema v12 adds `contact.job_function` (the "Function" field: editor, detail, search, vCard `ROLE`, CSV
   `Function`/`Role`, merge, Obsidian note). Messages float over the lists so rows do not move during a drag.
+- Titles: `CreateTask` refuses a title over 200 characters (`CreateTask.maxTitleLength`). Every title the app makes itself (drops, page titles, AI) goes through `SmartTitle.fitted` (120 characters, cut at a word, ends in "…"); the attachment keeps the full name. `CreateTask.Error` is a `LocalizedError`, so a refused save reads as a sentence.
+- Task window drafts: text typed but not added (note, note edit, checklist step, subtask) lives in `DetailViewModel.drafts`, not in view `@State`. Save, Complete, Reopen and Move to tomorrow call `commitIncludingDrafts()`. Closing the window or quitting with a draft shows a Save / Don't Save / Cancel sheet (`WindowManager.saveBeforeClosing`). Field edits still save on their own.
+- Use-case errors are `LocalizedError` (`UseCaseErrorMessages.swift`); add a sentence there for every new error case. The End-of-Day review clears a row whose task was finished or deleted elsewhere and reloads when its window becomes key. A click on a row's top line (`ReviewTitleButton` → `model.open` → `onOpenTask`) opens the task window; the row stays in the review.
+- Contacts speed: the window's columns are separate views (`ContactsSidebar`, `ContactListColumn`/`ContactRows`,
+  `ContactsDetailColumn`, `ContactsMessageBanner`), so the row under a drag redraws only the sidebar. Keep `ContactListColumn`'s
+  only input the model. A drop of an in-app contact reads `ContactDragSession` (no pasteboard round trip, which waits ~0.5 s
+  for the drop animation) and `ContactsViewModel.handleDrop` shows the move from memory first (`applyMove`), then writes it
+  (`save`/`write`, one after another); do not call `load()` on a drop. `filteredContacts` is stored and rebuilt by `refilter()`.
+  `SqlTimestamp.decode` has a formatter-free reader for the app's own format (the formatter was half of a contacts load).
 - Property tests: `Tests/TodayFlowCoreTests/Properties/` (seeded `Gen`, `Property.forAll`;
   `PBT_COUNT`, `PBT_SEED=random`). Found the table backslash and emoji-padding bugs.
 - `scripts/testflight.sh` tests, archives and uploads the iPhone app (Claude runs it).

@@ -50,6 +50,8 @@ public final class EndOfDayReviewViewModel {
     @ObservationIgnored private let deviceId: String
     @ObservationIgnored private let clock: @Sendable () -> Date
     @ObservationIgnored public var onFinished: (@MainActor () -> Void)?
+    /// Opens a task's own window. The review stays open behind it.
+    @ObservationIgnored public var onOpenTask: (@MainActor (UUIDv7) -> Void)?
     @ObservationIgnored private var hasFinished = false
     /// Tasks the user chose to keep for today: a refresh must not bring them back.
     @ObservationIgnored private var keptIds: Set<UUIDv7> = []
@@ -187,6 +189,14 @@ public final class EndOfDayReviewViewModel {
         }
         return "“\(title)” is waiting on \(waitingOn.joined(separator: " and ")). "
             + "Finish that first, or move this one to tomorrow."
+    }
+
+    /// A click on a row's title: open that task to read or edit it. The row
+    /// stays in the review; coming back to the window reads the list again.
+    public func open(_ id: UUIDv7) {
+        guard rows.contains(where: { $0.id == id }) else { return }
+        lastError = nil
+        onOpenTask?(id)
     }
 
     /// FR-43 "Cancel"/"Keep": leave the task untouched and take it out of the
